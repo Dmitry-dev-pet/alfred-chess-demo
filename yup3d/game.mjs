@@ -1,6 +1,8 @@
 // A game against Yup, who moves his pieces with his own hand. Esca keeps the rules; what Yup plays comes from ../yup/yup.mjs.
 import {loadEsca, options, canonicalReply, initial, restore, advance, active, result, winner} from '../yup/chess.mjs';
-import {recall, pickRemembered, legalTrap, openEngine, say, has, farewell, plural, LINES} from '../yup/yup.mjs';
+import {recall, pickRemembered, legalTrap, say, has, plural, LINES} from '../yup/yup.mjs';
+import {Mind} from './mind.mjs';
+import {judge, remark, own, hint, summary, missedNote, STOP, chance, checked, read} from './coach.mjs';
 import {openScene} from './scene.mjs';
 import {Planner, square, YB, TOP} from './plan.mjs';
 import {soft} from './body.mjs';
@@ -41,56 +43,96 @@ async function yupMoves(wire, stillMine) {
   else { goal.forEach(([p, , xy], i) => slide(p, xy, i * .35, .08)); await pause(700 + 350 * goal.length); }
   if (!stillMine()) return; for (const [p, to] of goal) p.at = to; if (wire.length === 5) s.at(-1)[0].kind = wire[4];
 }
-async function yupReaches(s) { const p = pieceAt(s); await until(() => !life.moving && !slides.length); try { const plan = await planned([], {feint: p.id}); life.start(plan, now()); await pause(1000 * plan.jobs[0].off); } catch (error) { console.warn(error); } }
+async function yupReaches(s, still = () => true) { const p = pieceAt(s); await until(() => !life.moving && !slides.length || !still()); if (!still()) return; try { const plan = await planned([], {feint: p.id}); if (!still()) return; life.start(plan, now()); await pause(1000 * plan.jobs[0].off); } catch (error) { console.warn(error); } }
 
 // ---------- the turn
 const playable = () => !!game && owns && !thinking && !moving && !asked && active(game) && game.position.fen.split(' ')[1] === 'w';
 function commit(action) { const next = advance(analyze, game, action); localStorage.setItem(KEY, JSON.stringify(next.state)); game = next; }
+
+// ---------- the trainer in him
+const NOTES = KEY + '-coach', blank = () => ({notes: [], back: 0, said: {}, prior: 50, line: ''});
+let mind = null, lesson = blank(), talk = {you: '', me: '', hint: ''}, stopped = null, kept = -1, retried = false, hinted = 0, undo = null; const looked = new Map();
+const brain = () => mind && !mind.dead ? mind : mind = new Mind(() => new Worker('../engine/stockfish-19-lite-single.js'));
+const keepLesson = () => { lesson.line = game.state.moves.join(' '); try { localStorage.setItem(NOTES, JSON.stringify(lesson)); } catch { /* the lesson is not worth losing the game for */ } };
+function openLesson() { lesson = blank(); try { const s = JSON.parse(localStorage.getItem(NOTES)), now_ = game.state.moves.join(' '); if (s && Array.isArray(s.notes) && s.notes.every(n => game.state.moves[n.ply] === n.uci && typeof n.fact === 'string' && typeof n.lesson === 'string' && Number.isFinite(n.drop)) && typeof s.said === 'object' && s.said && Number.isFinite(s.prior) && Number.isInteger(s.back) && (now_ === s.line || now_.startsWith(s.line + ' '))) lesson = s; } catch { /* a new one */ } }
+// The engine's look at a position, kept so that nothing is counted twice.
+function look(wire, lines = 1, movetime = 300) { const key = wire.join(' ') + '|' + lines + '|' + movetime; if (!looked.has(key)) { const p = brain().search(wire, {lines, movetime}); p.catch(() => looked.delete(key)); looked.set(key, p); if (looked.size > 12) looked.delete(looked.keys().next().value); } return looked.get(key); }
+const ahead = wire => look(wire, 2, 450);
+async function verdict(turn) {
+  const {moves} = turn.state, wire = turn.wire, was = analyze(moves.slice(0, -1)), before = await ahead(wire.slice(0, -1)), of = async ms => judge(was.fen, turn.position.fen, wire.at(-1), before, await look(wire, 1, ms), lesson.prior, lesson.said.took ? wire.at(-2)?.slice(2, 4) : null, lesson.said.took || 'p'); let v = await of(300); if (v.stop) v = await of(700);       // before he stops anybody he looks twice
+  return {...v, fen0: was.fen, wire: wire.at(-1)};
+}
+// He puts his hand over the piece and asks.
+async function halt(v) { stopped = {...STOP[v.why.kind](v.why), v}; life.watch(life.eye, 4, now()); show(); const mine = stopped, at = v.why.take ? v.why.at : null; if (at) await yupReaches(at, () => stopped === mine); }
+function takeBack() {
+  if (!stopped || !owns) return; const ply = game.state.moves.length - 1; turnId++; stopped = null; retried = true; game = restore(analyze, {...game.state, moves: game.state.moves.slice(0, -1), revision: game.state.revision + 1}); localStorage.setItem(KEY, JSON.stringify(game.state)); life.drop(now()); slides = [];
+  if (undo?.ply === ply) for (const o of undo.list) { const p = o.p; if (p.at !== o.at || Math.hypot(p.x - o.x, p.y - o.y) > 1e-4) slide(p, [o.x, o.y], 0, p.at === null || o.kind === 'n' ? .07 : .012); p.kind = o.kind; p.at = o.at; } else setUp(game.position.fen); undo = null; talk = {you: 'Хорошо. Ищи другой ход.', me: '', hint: ''}; hinted = 0; ahead(game.wire).catch(() => {}); show();
+}
+function leave() { if (!stopped || !owns) return; const {v, fact, lesson: rule} = stopped; kept = game.state.moves.length; lesson.notes.push({ply: kept - 1, uci: game.state.moves[kept - 1], drop: v.drop, fact, lesson: rule}); keepLesson(); stopped = null; life.drop(now()); show(); reply(v); }
+async function advise() {
+  if (!playable()) return; const wire = game.wire, step = Math.min(2, hinted + 1); talk = {you: '', me: '', hint: 'Сейчас посмотрю…'}; show(); try { const r = await ahead(wire); if (wire !== game.wire || !playable()) return; hinted = step; talk.hint = hint(game.position.fen, r.lines[0], step === 2); talk.move = step === 2 ? r.lines[0].pv[0] : null; } catch { talk.hint = 'Не могу сосредоточиться. Спроси ещё раз.'; } show();
+}
+// After his move: did he err himself, does he threaten mate?
+async function afterwards(before) {
+  const wire = game.wire, fen = game.position.fen; try {
+    const r = await ahead(wire); if (wire !== game.wire) return; const top = r.lines[0], c = chance(top), b = read(fen);
+    if (before !== null && c - before >= 20 && c >= 55) { talk.me = top.mate > 0 ? 'Кажется, я ошибся, и сильно. Найдёшь, где?' : 'Кажется, я ошибся. Найдёшь, где?'; life.mood.brows = .6; }
+    else if (!checked(b, true)) { const f = fen.split(' '); f[1] = 'b'; f[3] = '-'; const t = await brain().search([], {fen: f.join(' '), movetime: 150}); if (wire !== game.wire) return; const m = t.lines[0]?.mate; if (m > 0 && m <= 2) talk.me = 'Осторожно: я грожу матом.'; } show();
+  } catch (error) { console.warn(error); }
+}
 function you(uci) {
-  if (!playable()) return; const before = game; try { commit({type: 'move', actor: 'human', uci}); } catch (error) { live = error.message; return show(); } selected = null; live = null; fault = false; playerMoves(options(before.position).find(m => m.uci === uci).wire); show(); reply();
+  if (!playable()) return; const before = game; undo = {ply: game.state.moves.length, list: pieces.map(p => ({p, kind: p.kind, at: p.at, x: p.x, y: p.y}))}; try { commit({type: 'move', actor: 'human', uci}); } catch (error) { live = error.message; return show(); } selected = null; live = null; fault = false; hinted = 0; talk = {you: '', me: '', hint: ''}; playerMoves(options(before.position).find(m => m.uci === uci).wire); show(); reply();
 }
 function spoken() { const y = game.state.yup, last = y.said.at(-1); return last && last.ply >= game.state.moves.length - 1 ? last.text : ''; }
-async function reply() {
-  if (!owns || thinking || !active(game) || game.position.fen.split(' ')[1] !== 'b') return; const mine = ++turnId, ok = () => mine === turnId && owns; thinking = true; fault = false; let engine = null; show();
-  const turn = game, {moves, skill} = turn.state, wire = turn.wire, ply = moves.length, yup = structuredClone(turn.state.yup), began = performance.now(), speak = (key, text) => { say(yup, key, ply, text); live = yup.said.at(-1).text; show(); }, mind = async () => engine ??= await openEngine(() => new Worker('../engine/stockfish-19-lite-single.js'));
+async function reply(taken = null) {
+  if (!owns || thinking || stopped || !active(game) || game.position.fen.split(' ')[1] !== 'b') return; const mine = ++turnId, ok = () => mine === turnId && owns; thinking = true; fault = false; show();
+  const turn = game, {moves, skill} = turn.state, wire = turn.wire, ply = moves.length, yup = structuredClone(turn.state.yup), began = performance.now(), speak = (key, text) => { say(yup, key, ply, text); live = yup.said.at(-1).text; show(); };
   try {
-    let known = null, uci = null;
-    if (yup.alone === null) {
-      try { known = await recall(moves); } catch { yup.silent = true; yup.alone = ply; } if (!ok()) return;
+    const recalling = yup.alone === null ? recall(moves) : null; recalling?.catch(() => {}); let known = null, uci = null, v = taken;
+    if (!v) { try { v = await verdict(turn); } catch (error) { console.warn(error); } if (!ok()) return; if (v?.stop && kept !== ply) { halt(v).catch(error => console.warn(error)); return; } }
+    if (recalling) {
+      try { known = await recalling; } catch { yup.silent = true; yup.alone = ply; } if (!ok()) return;
       if (known) { yup.seen[ply - 1] = known.count; if (!known.count) yup.alone = ply; }
-      if (yup.silent) speak('silent'); else if (known.count > 0 && known.count <= 4) speak('few', LINES.few(known.count)); else if (known.count >= 100 && known.count < 1000) speak('crowd');
+      if (yup.silent) speak('silent'); else if (known.count > 0 && known.count <= 4) speak('few', LINES.few(known.count));
     }
+    if (v) { const earlier = yup.seen[ply - 2] ?? (ply === 1 ? null : yup.seen[ply - 3]); if (retried && v.drop < 9) lesson.back++; talk.you = taken ? 'Ладно. Играем дальше.' : remark(v.fen0, turn.position.fen, wire.at(-1), {drop: v.drop, best: v.best, line: v.line, share: known?.count && earlier > 20 ? known.count / earlier : .3, retried, before: wire.slice(0, -1), took: lesson.said.took}, lesson.said); if (!taken && v.drop >= 14) lesson.notes.push({ply: ply - 1, uci: moves.at(-1), drop: v.drop, ...missedNote(v)}); lesson.prior = v.after; lesson.said.taken = !!read(v.fen0)[index(wire.at(-1).slice(2, 4))]; keepLesson(); show(); } retried = false;
     // The queen that must not be taken: he reaches for her and stops.
-    const trap = yup.trap === null ? legalTrap(analyze, moves) : null; if (trap) { await yupReaches('d1'); if (!ok()) return; yup.trap = ply; speak('trap'); await pause(4200); if (!ok()) return; }
+    const trap = yup.trap === null && !taken ? legalTrap(analyze, moves) : null; if (trap) { talk.you = ''; await yupReaches('d1'); if (!ok()) return; yup.trap = ply; speak('trap'); await pause(4200); if (!ok()) return; }
     const legal = options(turn.position).filter(m => m.uci !== trap?.avoid);
-    if (known?.count) { uci = pickRemembered(known, legal); if (uci) yup.seen[ply] = known.moves.find(m => legal.some(l => l.uci === uci && (l.uci === m.uci || l.wire === m.uci))).count; else yup.alone = ply; }
+    if (taken) uci = canonicalReply(turn.position, taken.why.wire);       // he asked, he was told to go on: now he takes
+    else if (known?.count) { uci = pickRemembered(known, legal); if (uci) yup.seen[ply] = known.moves.find(m => legal.some(l => l.uci === uci && (l.uci === m.uci || l.wire === m.uci))).count; else yup.alone = ply; }
     if (!uci) {
-      const m = await mind(); if (!ok()) return; const {best, value} = await m.search(wire); if (!ok()) return;
+      const r = await look(wire, 1, 300); if (!ok()) return; const l = r.lines[0], value = l ? -(l.mate !== null ? (l.mate > 0 ? 100 : -100) : l.cp / 100) : 0;
       if (!yup.silent && !has(yup, 'alone') && (yup.trap === null || ply >= yup.trap + 6)) { yup.aloneValue = value; speak('alone'); life.watch(life.eye, 2.6, now()); await pause(2600); }
-      else if ((yup.silent || has(yup, 'alone')) && yup.own !== null && yup.own < 6 && value - yup.own >= 1.5 && !has(yup, 'mistake')) { speak('mistake'); life.watch(life.eye, 2.6, now()); await pause(2600); }
       if (!ok()) return; yup.own = value; yup.bad = value >= 6.5 ? yup.bad + 1 : 0; if (yup.bad >= 2) { commit({type: 'yield', yup}); return; }
-      if (trap) { uci = canonicalReply(turn.position, (await m.search(wire, {only: legal.map(q => q.wire)})).best); speak('thanks'); } else uci = canonicalReply(turn.position, skill === 20 ? best : (await m.search(wire, {skill, movetime: 120})).best); if (!ok()) return;
+      if (trap) { uci = canonicalReply(turn.position, (await brain().search(wire, {only: legal.map(q => q.wire), movetime: 200})).best); speak('thanks'); } else uci = canonicalReply(turn.position, skill === 20 ? r.best : (await brain().search(wire, {skill, movetime: 120})).best); if (!ok()) return;
     } else if (trap) speak('thanks');
-    await pause(Math.max(0, (yup.alone === null ? 700 : 1300) - (performance.now() - began))); if (!ok()) return;
+    await pause(Math.max(0, 1500 - (performance.now() - began))); if (!ok()) return;
     if (yup.seen[ply] > 0 && yup.seen[ply] <= 3 && !has(yup, 'few')) say(yup, 'few', ply + 1, LINES.few(yup.seen[ply]));
-    const w = options(turn.position).find(m => m.uci === uci).wire; commit({type: 'move', actor: 'yup', uci, yup}); live = null; moving = true; show(); await yupMoves(w, ok);
+    const w = options(turn.position).find(m => m.uci === uci).wire; commit({type: 'move', actor: 'yup', uci, yup}); if (!trap) live = null; talk.me = own(turn.position.fen, game.position.fen, w, wire, lesson.said); lesson.said.took = read(turn.position.fen)[index(w.slice(2, 4))]?.k ?? null; keepLesson(); moving = true; if (active(game)) afterwards(v ? v.after : null); show(); await yupMoves(w, ok);
   } catch (error) { if (ok()) { fault = true; live = null; console.error(error); } }
-  finally { engine?.close(); if (mine === turnId) { thinking = moving = false; live = null; if (!active(game)) life.watch(life.eye, 6, now()); show(); } }
+  finally { if (mine === turnId) { thinking = moving = false; live = null; if (!active(game)) life.watch(life.eye, 6, now()); show(); } }
 }
-function reset() { turnId++; thinking = moving = false; closeSheets(); commit({type: 'reset'}); life.drop(now()); selected = null; live = null; fault = false; setUp(game.position.fen); show(); }
+function reset() { turnId++; thinking = moving = false; closeSheets(); commit({type: 'reset'}); lesson = blank(); keepLesson(); talk = {you: '', me: '', hint: ''}; stopped = undo = null; kept = -1; retried = false; hinted = 0; ahead([]).catch(() => {}); life.drop(now()); selected = null; live = null; fault = false; setUp(game.position.fen); show(); }
 function closeSheets() { asked = null; byId('promotion').hidden = byId('ask').hidden = true; }
+const lastWords = () => summary(lesson.notes, lesson.back, winner(game) === 'w');
 
 // ---------- what is on the screen
+// Long words are set smaller, so that they do not lie on the player's own pieces.
+function fit() { const w = byId('words'); w.style.fontSize = ''; if (!scene || !w.textContent) return; const side = matchMedia('(min-aspect-ratio: 3/4)').matches, least = side || active(game) ? 13 : 16, edge = scene.edge(), floor = byId('new-game').parentElement.getBoundingClientRect().top - 6, over = () => { const r = w.getBoundingClientRect(); return side ? r.bottom > floor : r.top < edge; }; for (let s = parseFloat(getComputedStyle(w).fontSize); s > least && over(); ) w.style.fontSize = --s + 'px'; }
+// He does not make speeches: when his own move is told too, the end of what he said about yours goes, it has been read by then.
+function speech() { const rest = [live ?? spoken(), talk.me].filter(Boolean), you = talk.you ? talk.you.split(/(?<=[.!?]) /) : []; while (rest.length && you.length > 1 && you.join(' ').length + rest.join(' ').length > 115) you.pop(); return [you.join(' '), ...rest].filter(Boolean).join('\n'); }
 function show() {
   const status = byId('status'), words = byId('words'); if (!game) return; const over = !active(game), y = game.state.yup, seen = y.seen.filter(Number.isFinite).at(-1), memory = y.silent || y.alone !== null || !seen ? '' : ` · Юп помнит ${seen.toLocaleString('ru-RU')} ${plural(seen, 'партию', 'партии', 'партий')} с такой позицией`;
-  status.textContent = !owns ? 'Партия открыта в другой вкладке' : fault ? 'Юп не ответил' : over ? result(game) : thinking && !moving ? (y.alone === null ? 'Юп вспоминает…' : 'Юп думает…') : moving ? 'Ход Юпа' : game.position.fen.split(' ')[1] === 'w' ? (check() ? 'Шах! ' : '') + (game.state.moves.length ? 'Ваш ход' + memory : 'Коснитесь своей фигуры, потом клетки') : 'Ход Юпа';
-  const text = live ?? (over ? farewell(y, game.state.moves.length, winner(game)) : spoken()) ?? ''; if (words.textContent !== text) words.textContent = text;
-  byId('retry').hidden = !(fault && owns); byId('new-game').disabled = !owns; byId('skill').value = game.state.skill; byId('skill').disabled = !playable(); document.body.dataset.state = !owns ? 'watch' : over ? 'over' : thinking || moving ? 'yup' : fault ? 'fault' : 'you';
-  if (life) { life.mood.smile = over ? (winner(game) === 'b' ? .75 : .35) : text ? .3 : .12; life.mood.brows = thinking && !moving ? .35 : text ? .3 : 0; }
+  status.textContent = !owns ? 'Партия открыта в другой вкладке' : fault ? 'Юп не ответил' : over ? result(game) : stopped ? 'Юп просит подумать' : thinking && !moving ? (y.alone === null ? 'Юп вспоминает…' : 'Юп думает…') : moving ? 'Ход Юпа' : game.position.fen.split(' ')[1] === 'w' ? (check() ? 'Шах! ' : '') + (game.state.moves.length ? 'Ваш ход' + memory : 'Коснитесь своей фигуры, потом клетки') : 'Ход Юпа';
+  const text = over ? lastWords() : stopped ? (stopped.told ? stopped.why : stopped.ask) : talk.hint || speech(); if (words.textContent !== text) { words.textContent = text; fit(); }
+  byId('retry').hidden = !(fault && owns); byId('new-game').disabled = !owns; byId('skill').value = game.state.skill; byId('skill').disabled = !playable(); for (const id of ['back', 'leave']) byId(id).hidden = !stopped; byId('why').hidden = !stopped || !!stopped.told; for (const id of ['new-game', 'hint', 'more']) byId(id).hidden = !!stopped; byId('hint').disabled = !playable(); byId('hint').textContent = hinted === 1 ? 'Покажи ход' : 'Подскажи';
+  document.body.dataset.state = !owns ? 'watch' : over ? 'over' : stopped ? 'stop' : thinking || moving ? 'yup' : fault ? 'fault' : 'you';
+  if (life) { life.mood.smile = stopped ? .2 : over ? (winner(game) === 'b' ? .75 : .35) : text ? .3 : .12; life.mood.brows = stopped ? .55 : thinking && !moving ? .35 : text ? .3 : 0; }
 }
-const check = () => !!game.position.checkers?.length || game.position.in_check === true;
+const check = () => checked(read(game.position.fen), true);
 const marks = new Float32Array(64);
-function mark() { marks.fill(0); if (!game) return; const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
+function mark() { marks.fill(0); if (!game) return; const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (talk.move && hinted === 2 && !selected) { marks[index(talk.move.slice(0, 2))] = 1; marks[index(talk.move.slice(2, 4))] = 2; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
 // What is seen under the finger comes first, then the square, then what the finger only passed near. A piece that cannot move does not catch the touch.
 function tap(x, y) {
   byId('more').open = false; if (!playable()) return; const cell = scene.info.cell, hit = scene.touch(x, y, pieces.filter(p => p.at), life.P.d.outline), f = Math.floor(hit.x / cell + 4), r = Math.floor((hit.y - YB) / cell + 4), at = id => pieces.find(p => p.id === id).at, all = options(game.position);
@@ -109,17 +151,18 @@ function run() {
   let count = 0, since = 0; const loop = ms => { requestAnimationFrame(loop); frame(ms); count++; if (ms - since > 1000) { byId('fps').textContent = Math.round(count * 1000 / (ms - since)); count = 0; since = ms; } }; requestAnimationFrame(loop);
 }
 const setFur = n => { fur = n; localStorage.setItem('yup3d-fur', String(n)); document.querySelectorAll('[data-fur]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.fur) === n))); };
-function open() { const raw = localStorage.getItem(KEY); let g; try { g = restore(analyze, raw === null ? initial() : JSON.parse(raw)); } catch { g = restore(analyze, initial()); } game = g; setUp(game.position.fen); }
+function open() { const raw = localStorage.getItem(KEY); let g; try { g = restore(analyze, raw === null ? initial() : JSON.parse(raw)); } catch { g = restore(analyze, initial()); } game = g; setUp(game.position.fen); openLesson(); if (active(game) && game.position.fen.split(' ')[1] === 'w') ahead(game.wire).catch(() => {}); }
 async function start() {
   const text = async r => { if (!r.ok) throw Error('Не загрузился файл ' + r.url); return r; };
   const [data, wasm] = await Promise.all([fetch('hands.json').then(text).then(r => r.json()), fetch('../engine/esca.wasm.gz').then(text).then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), openScene(byId('view')).then(s => { scene = s; })]); analyze = await loadEsca(wasm);
   scene.Q = new Float32Array(scene.info.names.length * 4); scene.T = new Float32Array(scene.info.names.length * 3); const P = new Planner(data, scene.info.names); life = new Life(P, scene.info.eye);
   worker = new Worker('worker.mjs', {type: 'module'}); worker.onmessage = ({data: d}) => { const w = planWait.get(d.id); if (!w) return; planWait.delete(d.id); d.plan ? w.resolve(d.plan) : w.reject(Error(d.error)); }; worker.onerror = () => { for (const w of planWait.values()) w.reject(Error('worker')); planWait.clear(); }; worker.postMessage({data});
+  byId('back').onclick = takeBack; byId('leave').onclick = leave; byId('why').onclick = () => { if (stopped) { stopped.told = true; show(); } }; byId('hint').onclick = advise; addEventListener('resize', () => setTimeout(fit, 150));
   open(); show(); setFur(fur); planned([{id: 'p0', to: [0, YB]}]).catch(() => {});       // the first plan is slow: do it now, for nothing
   byId('view').addEventListener('click', e => tap(e.clientX, e.clientY)); byId('view').addEventListener('webglcontextlost', e => { e.preventDefault(); byId('status').textContent = 'Телефону не хватило сил на 3D. Обновите страницу.'; });
   byId('new-game').onclick = () => { if (!game.state.moves.length || !active(game)) return reset(); closeSheets(); asked = 'new'; byId('ask').hidden = false; }; byId('ask-yes').onclick = reset; byId('ask-no').onclick = closeSheets; byId('retry').onclick = () => reply();
   byId('promotion').querySelectorAll('button').forEach(b => { b.onclick = () => { const m = asked?.find?.(q => q.uci.endsWith(b.dataset.piece)); closeSheets(); if (m) you(m.uci); }; }); document.querySelectorAll('[data-fur]').forEach(b => { b.onclick = () => setFur(Number(b.dataset.fur)); }); byId('skill').onchange = e => { if (playable()) commit({type: 'skill', skill: e.target.valueAsNumber}); };
-  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setUp, yupMoves, playerMoves, options, analyze};
+  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setUp, yupMoves, playerMoves, options, analyze, show, get stopped() { return stopped; }, get lesson() { return lesson; }, get talk() { return talk; }};
   // Only one tab leads the game.
   const lead = () => navigator.locks.request(KEY, async () => { open(); owns = true; show(); document.body.dataset.ready = 'yes'; reply(); await new Promise(() => {}); }); lead(); show(); if (!query.has('still')) run();
 }
