@@ -26,7 +26,11 @@ No movement is recorded. `plan.mjs` works out each move in a Worker: where the h
 
 Yup is a trainer. Before he answers, `mind.mjs` (one Stockfish for the whole game) compares the player's move with the best one. A gross mistake stops the game: he reaches for the piece, asks a question, and the player takes the move back or leaves it. Otherwise he says a word about the move and about his own. `coach.mjs` holds the thresholds, the reasons and the phrases: they are written beforehand and filled from the board, there is no language model. "Подскажи" says where to look, the second press shows the move. After the game he names one or two decisive moves. His notes are kept in this browser under a key of their own.
 
-Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save|trap|coach CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
+While the player thinks, the engine goes on thinking about the same position (up to 9 seconds) and gives way as soon as it is needed. The button «Разбери позицию» asks for an analysis: who stands better and why, what Yup threatens, what to play; then he plays the line with his own hand and puts the pieces back. The moves and the count are the engine's, the reasons come from rules in `study.mjs`; where no rule speaks he shows the moves instead of inventing a reason.
+
+Without a network: `sw.js` keeps every file of the 3D game (about 5 MB) in the browser, so it opens and plays offline, and can be put on the home screen. Only the memory of masters' games (Lichess) needs a network. After any change of a kept file run `python tests/yup3d_files.py`: it writes the list and the numbers of the files into `sw.js`.
+
+Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save|trap|coach|study|offline CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
 
 ## Yup in the gym, a film one can turn (`yupdance/`)
 

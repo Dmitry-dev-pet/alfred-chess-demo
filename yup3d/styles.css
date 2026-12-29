@@ -14,7 +14,7 @@ button, summary { min-height: 44px; padding: 0 16px; border: 1px solid #5c6b60; 
 summary { display: flex; align-items: center; justify-content: center; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 button:disabled { opacity: .5; }
-button[aria-pressed="true"], #ask-yes, #retry, #back { background: #e7c98f; border-color: #e7c98f; color: #1b1a14; }
+button[aria-pressed="true"], #ask-yes, #retry, #back, #next, #again { background: #e7c98f; border-color: #e7c98f; color: #1b1a14; }
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #more { position: relative; }
 footer button, summary { padding: 0 12px; }

@@ -3,6 +3,7 @@ import {loadEsca, options, canonicalReply, initial, restore, advance, active, re
 import {recall, pickRemembered, legalTrap, say, has, plural, LINES} from '../yup/yup.mjs';
 import {Mind} from './mind.mjs';
 import {judge, remark, own, hint, summary, missedNote, STOP, chance, checked, read} from './coach.mjs';
+import {study as takeApart} from './study.mjs';
 import {openScene} from './scene.mjs';
 import {Planner, square, YB, TOP} from './plan.mjs';
 import {soft} from './body.mjs';
@@ -28,7 +29,7 @@ function steps(wire) {
   if (me.kind === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) out.push([pieceAt((to[0] === 'g' ? 'h' : 'a') + from[1]), (to[0] === 'g' ? 'f' : 'd') + from[1]]); return out;
 }
 const letter = p => p.kind === 'n' && p.white ? 'N' : p.kind;
-function slide(p, to, delay = 0, high = 0) { slides.push({p, from: [p.x, p.y], to, since: now() + delay, take: .30 + 1.1 * Math.hypot(to[0] - p.x, to[1] - p.y), high}); }
+function slide(p, to, delay = 0, high = 0, turn = null) { slides.push({p, turn: turn === null ? null : [p.yaw, turn], from: [p.x, p.y], to, since: now() + delay, take: .30 + 1.1 * Math.hypot(to[0] - p.x, to[1] - p.y), high}); }
 function playerMoves(wire) {
   const s = steps(wire), last = s.at(-1); for (const [p, to] of s) { const xy = to ? place(to) : yourTray(beaten(false)); slide(p, xy, to ? 0 : .12, !to || p.kind === 'n' ? .07 : s.length > 1 && p.kind === 'r' && wire[0] === 'e' && p !== s[0][0] ? .11 : .012); p.at = to; if (to) life.watch([...xy, TOP + .04], 1.4, now()); } if (wire.length === 5) last[0].kind = wire[4];
 }
@@ -39,27 +40,35 @@ const until = async test => { while (!test()) await pause(40); };
 async function yupMoves(wire, stillMine) {
   await until(() => !life.moving && !slides.length || !stillMine()); if (!stillMine()) return; const s = steps(wire), n = beaten(true), goal = s.map(([p, to]) => [p, to, to ? place(to) : hisTray(n)]); let plan = null;
   try { plan = await planned(goal.map(([p, , xy]) => ({id: p.id, to: xy}))); } catch (error) { console.warn(error); } if (!stillMine()) return;
-  if (plan) { life.start(plan, now()); const by = new Map(pieces.map(p => [p.id, p])); for (const t of plan.tracks) { const p = by.get(t.id); slides.push({p, track: t, yaw: p.yaw, since: life.since}); } await until(() => now() > life.since + plan.jobs.at(-1).off || document.hidden || !stillMine()); }
+  if (plan) { life.start(plan, now()); const by = new Map(pieces.map(p => [p.id, p])); for (const t of plan.tracks) { slides.push({p: by.get(t.id), track: t, since: life.since}); } await until(() => now() > life.since + plan.jobs.at(-1).off || document.hidden || !stillMine()); }
   else { goal.forEach(([p, , xy], i) => slide(p, xy, i * .35, .08)); await pause(700 + 350 * goal.length); }
   if (!stillMine()) return; for (const [p, to] of goal) p.at = to; if (wire.length === 5) s.at(-1)[0].kind = wire[4];
 }
 async function yupReaches(s, still = () => true) { const p = pieceAt(s); await until(() => !life.moving && !slides.length || !still()); if (!still()) return; try { const plan = await planned([], {feint: p.id}); if (!still()) return; life.start(plan, now()); await pause(1000 * plan.jobs[0].off); } catch (error) { console.warn(error); } }
 
 // ---------- the turn
-const playable = () => !!game && owns && !thinking && !moving && !asked && active(game) && game.position.fen.split(' ')[1] === 'w';
+const playable = () => !!game && owns && !thinking && !moving && !asked && !lecture && active(game) && game.position.fen.split(' ')[1] === 'w';
 function commit(action) { const next = advance(analyze, game, action); localStorage.setItem(KEY, JSON.stringify(next.state)); game = next; }
 
 // ---------- the trainer in him
 const NOTES = KEY + '-coach', blank = () => ({notes: [], back: 0, said: {}, prior: 50, line: ''});
 let mind = null, lesson = blank(), talk = {you: '', me: '', hint: ''}, stopped = null, kept = -1, retried = false, hinted = 0, undo = null; const looked = new Map();
-const brain = () => mind && !mind.dead ? mind : mind = new Mind(() => new Worker('../engine/stockfish-19-lite-single.js'));
+const brain = () => mind && !mind.dead ? mind : mind = new Mind(() => new Worker('engine.js#../engine/stockfish-19-lite-single.wasm'));
 const keepLesson = () => { lesson.line = game.state.moves.join(' '); try { localStorage.setItem(NOTES, JSON.stringify(lesson)); } catch { /* the lesson is not worth losing the game for */ } };
 function openLesson() { lesson = blank(); try { const s = JSON.parse(localStorage.getItem(NOTES)), now_ = game.state.moves.join(' '); if (s && Array.isArray(s.notes) && s.notes.every(n => game.state.moves[n.ply] === n.uci && typeof n.fact === 'string' && typeof n.lesson === 'string' && Number.isFinite(n.drop)) && typeof s.said === 'object' && s.said && Number.isFinite(s.prior) && Number.isInteger(s.back) && (now_ === s.line || now_.startsWith(s.line + ' '))) lesson = s; } catch { /* a new one */ } }
 // The engine's look at a position, kept so that nothing is counted twice.
 function look(wire, lines = 1, movetime = 300) { const key = wire.join(' ') + '|' + lines + '|' + movetime; if (!looked.has(key)) { const p = brain().search(wire, {lines, movetime}); p.catch(() => looked.delete(key)); looked.set(key, p); if (looked.size > 12) looked.delete(looked.keys().next().value); } return looked.get(key); }
-const ahead = wire => look(wire, 2, 450);
+// While the player thinks, he thinks too: deeper and deeper, up to PONDER ms, and gives way as soon as anything else is asked.
+const PONDER = 9000; let deep = {key: null, lines: [], depth: 0, spent: 0};
+async function ahead(wire) {
+  const key = wire.join(' '), r = await look(wire, 2, 450); if (deep.key !== key && game?.wire.join(' ') === key) { deep = {key, lines: r.lines, depth: r.depth, spent: 0}; ponder(wire); } return deep.key === key && deep.lines.length ? {best: deep.lines[0].pv[0], lines: deep.lines, depth: deep.depth} : r;
+}
+function ponder(wire) {
+  const mine = deep, left = PONDER - mine.spent; if (mine.key !== wire.join(' ') || mine.busy || left < 400 || !active(game) || game.wire.length !== wire.length || document.hidden) return; mine.busy = true; const since = performance.now(), keep = (lines, depth) => { if (depth >= mine.depth && lines.length) { mine.lines = lines; mine.depth = depth; } };
+  brain().search(wire, {lines: 3, movetime: left, easy: true, seen: keep}).then(r => { if (r) keep(r.lines, r.depth); }).catch(error => console.warn(error)).finally(() => { mine.busy = false; mine.spent += performance.now() - since; });
+}
 async function verdict(turn) {
-  const {moves} = turn.state, wire = turn.wire, was = analyze(moves.slice(0, -1)), before = await ahead(wire.slice(0, -1)), of = async ms => judge(was.fen, turn.position.fen, wire.at(-1), before, await look(wire, 1, ms), lesson.prior, lesson.said.took ? wire.at(-2)?.slice(2, 4) : null, lesson.said.took || 'p'); let v = await of(300); if (v.stop) v = await of(700);       // before he stops anybody he looks twice
+  const {moves} = turn.state, wire = turn.wire, was = analyze(moves.slice(0, -1)), before = await ahead(wire.slice(0, -1)), of = async ms => judge(was.fen, turn.position.fen, wire.at(-1), before, await look(wire, 1, ms), lesson.prior, lesson.said.took ? wire.at(-2)?.slice(2, 4) : null, lesson.said.took || 'p'); let v = await of(300); if (v.stop) v = await of(1100);       // before he stops anybody he looks twice
   return {...v, fen0: was.fen, wire: wire.at(-1)};
 }
 // He puts his hand over the piece and asks.
@@ -80,6 +89,33 @@ async function afterwards(before) {
     else if (!checked(b, true)) { const f = fen.split(' '); f[1] = 'b'; f[3] = '-'; const t = await brain().search([], {fen: f.join(' '), movetime: 150}); if (wire !== game.wire) return; const m = t.lines[0]?.mate; if (m > 0 && m <= 2) talk.me = 'Осторожно: я грожу матом.'; } show();
   } catch (error) { console.warn(error); }
 }
+// ---------- he takes the position to pieces: words, page by page, then the line itself, played by his own hand and put back
+let lecture = null;
+async function analyse() {
+  if (!playable()) return; const wire = game.wire, fen = game.position.fen, ply = wire.length, mine = lecture = {phase: 'think', page: 0, mark: null}, on = () => lecture === mine; selected = null; live = null; life.watch([0, YB, TOP + .03], 4, now()); show();
+  try {
+    await ahead(wire); if (!on()) return; ponder(wire); const began = performance.now(), here = deep; await until(() => !on() || !here.busy || here.spent + performance.now() - began > 2600 && here.depth >= 14 || performance.now() - began > 4500); if (!on()) return;
+    const lines = (here.lines.length ? here.lines : (await look(wire, 2, 450)).lines).map(l => ({...l, pv: legal(l.pv)})).filter(l => l.pv.length), pv = lines[0].pv; let idle = null;
+    while (pv.length < 7 && lines[0].mate === null) { const end = analyze([...game.state.moves, ...uciOf(pv)]); if (end.outcome !== null) break; const r = await brain().search([...wire, ...pv], {movetime: 120}); if (!on()) return; const more = legal([...pv, ...r.lines[0].pv]).slice(pv.length); if (!more.length) break; pv.push(...more); }
+    if (!checked(read(fen), true)) { const f = fen.split(' '); f[1] = 'b'; f[3] = '-'; try { idle = (await brain().search([], {fen: f.join(' '), movetime: 350})).lines[0] ?? null; } catch (error) { console.warn(error); } if (!on()) return; }
+    Object.assign(mine, takeApart(fen, lines, idle, ply), {phase: 'talk', depth: here.depth}); life.watch(life.eye, 4, now());
+  } catch (error) { console.warn(error); if (!on()) return; lecture = null; talk.hint = 'Не могу сосредоточиться. Спроси ещё раз.'; } show(); if (on()) { mark(); fit(); }
+}
+// The engine's line in the words of the rules, as far as every move is allowed.
+function walk(pv) { const uci = [], wire = []; let p = game.position; for (const w of pv) { const m = options(p).find(o => o.wire === w); if (!m) break; uci.push(m.uci); wire.push(w); p = analyze([...game.state.moves, ...uci]); } return {uci, wire}; }
+const legal = pv => walk(pv).wire, uciOf = pv => walk(pv).uci;
+function forward() { const l = lecture; if (!l) return; if (l.phase === 'talk' && l.page < l.pages.length - 1) { l.page++; show(); } else if (l.phase === 'talk') demonstrate(l); else if (l.phase === 'end') { putBack(l); l.phase = 'talk'; demonstrate(l); } }
+async function demonstrate(l) {
+  l.phase = 'show'; l.at = -1; show(); const on = () => lecture === l && l.phase === 'show'; await until(() => !life.moving && !slides.length || !on()); if (!on()) return; l.kept = pieces.map(p => ({p, kind: p.kind, at: p.at, x: p.x, y: p.y, yaw: p.yaw})); const carries = [], turn = [];       // turn[i]: the first carry of move i
+  for (const w of l.line) { turn.push(carries.length); for (const [p, to] of steps(w)) { carries.push({p, to: to ? place(to) : p.white ? hisTray(beaten(true)) : yourTray(beaten(false))}); p.at = to; } } const tell = i => { l.at = i; l.mark = l.line[i]; if (l.line[i][4]) pieceAt(l.line[i].slice(2, 4)).kind = l.line[i][4]; show(); }; let plan = null;
+  try { plan = await planned(carries.map(c => ({id: c.p.id, to: c.to}))); } catch (error) { console.warn(error); } if (!on()) return;
+  if (plan) { life.start(plan, now()); const by = new Map(pieces.map(p => [p.id, p])), since = life.since; for (const t of plan.tracks) slides.push({p: by.get(t.id), track: t, since}); for (let i = 0; i < l.line.length; i++) { await until(() => now() > since + plan.jobs[turn[i]].touch - .25 || !on()); if (!on()) return; tell(i); } await until(() => now() > since + plan.jobs.at(-1).off + .5 || !on()); }
+  else for (let i = 0; i < l.line.length; i++) { for (const c of carries.slice(turn[i], turn[i + 1])) slide(c.p, c.to, 0, .07); tell(i); await pause(1600); if (!on()) return; }
+  if (!on()) return; l.phase = 'end'; life.watch(life.eye, 4, now()); show();
+}
+function putBack(l) { if (!l.kept) return; life.drop(now()); slides = []; for (const o of l.kept) { const p = o.p; p.at = o.at; p.kind = o.kind; if (Math.hypot(p.x - o.x, p.y - o.y) > 1e-4 || p.z || Math.abs(p.yaw - o.yaw) > 1e-3) slide(p, [o.x, o.y], 0, .05, o.yaw); } l.kept = l.mark = null; }
+function enough() { const l = lecture; if (!l) return; putBack(l); lecture = null; show(); ponder(game.wire); }
+
 function you(uci) {
   if (!playable()) return; const before = game; undo = {ply: game.state.moves.length, list: pieces.map(p => ({p, kind: p.kind, at: p.at, x: p.x, y: p.y}))}; try { commit({type: 'move', actor: 'human', uci}); } catch (error) { live = error.message; return show(); } selected = null; live = null; fault = false; hinted = 0; talk = {you: '', me: '', hint: ''}; playerMoves(options(before.position).find(m => m.uci === uci).wire); show(); reply();
 }
@@ -113,26 +149,28 @@ async function reply(taken = null) {
   } catch (error) { if (ok()) { fault = true; live = null; console.error(error); } }
   finally { if (mine === turnId) { thinking = moving = false; live = null; if (!active(game)) life.watch(life.eye, 6, now()); show(); } }
 }
-function reset() { turnId++; thinking = moving = false; closeSheets(); commit({type: 'reset'}); lesson = blank(); keepLesson(); talk = {you: '', me: '', hint: ''}; stopped = undo = null; kept = -1; retried = false; hinted = 0; ahead([]).catch(() => {}); life.drop(now()); selected = null; live = null; fault = false; setUp(game.position.fen); show(); }
+function reset() { turnId++; thinking = moving = false; closeSheets(); commit({type: 'reset'}); lesson = blank(); keepLesson(); talk = {you: '', me: '', hint: ''}; stopped = undo = lecture = null; deep = {key: null, lines: [], depth: 0, spent: 0}; kept = -1; retried = false; hinted = 0; ahead([]).catch(() => {}); life.drop(now()); selected = null; live = null; fault = false; setUp(game.position.fen); show(); }
 function closeSheets() { asked = null; byId('promotion').hidden = byId('ask').hidden = true; }
 const lastWords = () => summary(lesson.notes, lesson.back, winner(game) === 'w');
 
 // ---------- what is on the screen
 // Long words are set smaller, so that they do not lie on the player's own pieces.
-function fit() { const w = byId('words'); w.style.fontSize = ''; if (!scene || !w.textContent) return; const side = matchMedia('(min-aspect-ratio: 3/4)').matches, least = side || active(game) ? 13 : 16, edge = scene.edge(), floor = byId('new-game').parentElement.getBoundingClientRect().top - 6, over = () => { const r = w.getBoundingClientRect(); return side ? r.bottom > floor : r.top < edge; }; for (let s = parseFloat(getComputedStyle(w).fontSize); s > least && over(); ) w.style.fontSize = --s + 'px'; }
+function fit() { const w = byId('words'); w.style.fontSize = ''; if (!scene || !w.textContent) return; const side = matchMedia('(min-aspect-ratio: 3/4)').matches, least = side || active(game) ? 13 : 16, edge = scene.edge(), floor = document.querySelector('footer').getBoundingClientRect().top - 6, over = () => { const r = w.getBoundingClientRect(); return side ? r.bottom > floor : r.top < edge; }; for (let s = parseFloat(getComputedStyle(w).fontSize); s > least && over(); ) w.style.fontSize = --s + 'px'; }
 // He does not make speeches: when his own move is told too, the end of what he said about yours goes, it has been read by then.
+const lectured = l => l.phase === 'think' ? 'Дай посмотрю внимательно…' : l.phase === 'talk' ? l.pages[l.page] : l.phase === 'end' ? l.end : l.at < 0 ? 'Смотри на доску.' : l.says[l.at];
 function speech() { const rest = [live ?? spoken(), talk.me].filter(Boolean), you = talk.you ? talk.you.split(/(?<=[.!?]) /) : []; while (rest.length && you.length > 1 && you.join(' ').length + rest.join(' ').length > 115) you.pop(); return [you.join(' '), ...rest].filter(Boolean).join('\n'); }
 function show() {
   const status = byId('status'), words = byId('words'); if (!game) return; const over = !active(game), y = game.state.yup, seen = y.seen.filter(Number.isFinite).at(-1), memory = y.silent || y.alone !== null || !seen ? '' : ` · Юп помнит ${seen.toLocaleString('ru-RU')} ${plural(seen, 'партию', 'партии', 'партий')} с такой позицией`;
-  status.textContent = !owns ? 'Партия открыта в другой вкладке' : fault ? 'Юп не ответил' : over ? result(game) : stopped ? 'Юп просит подумать' : thinking && !moving ? (y.alone === null ? 'Юп вспоминает…' : 'Юп думает…') : moving ? 'Ход Юпа' : game.position.fen.split(' ')[1] === 'w' ? (check() ? 'Шах! ' : '') + (game.state.moves.length ? 'Ваш ход' + memory : 'Коснитесь своей фигуры, потом клетки') : 'Ход Юпа';
-  const text = over ? lastWords() : stopped ? (stopped.told ? stopped.why : stopped.ask) : talk.hint || speech(); if (words.textContent !== text) { words.textContent = text; fit(); }
-  byId('retry').hidden = !(fault && owns); byId('new-game').disabled = !owns; byId('skill').value = game.state.skill; byId('skill').disabled = !playable(); for (const id of ['back', 'leave']) byId(id).hidden = !stopped; byId('why').hidden = !stopped || !!stopped.told; for (const id of ['new-game', 'hint', 'more']) byId(id).hidden = !!stopped; byId('hint').disabled = !playable(); byId('hint').textContent = hinted === 1 ? 'Покажи ход' : 'Подскажи';
-  document.body.dataset.state = !owns ? 'watch' : over ? 'over' : stopped ? 'stop' : thinking || moving ? 'yup' : fault ? 'fault' : 'you';
+  status.textContent = !owns ? 'Партия открыта в другой вкладке' : fault ? 'Юп не ответил' : over ? result(game) : stopped ? 'Юп просит подумать' : lecture ? {think: 'Юп считает варианты…', talk: `Разбор · ${lecture.page + 1} из ${lecture.pages?.length}`, show: 'Юп показывает вариант', end: 'Разбор · вариант показан'}[lecture.phase] : thinking && !moving ? (y.alone === null ? 'Юп вспоминает…' : 'Юп думает…') : moving ? 'Ход Юпа' : game.position.fen.split(' ')[1] === 'w' ? (check() ? 'Шах! ' : '') + (game.state.moves.length ? 'Ваш ход' + memory : 'Коснитесь своей фигуры, потом клетки') : 'Ход Юпа';
+  const text = over ? lastWords() : stopped ? (stopped.told ? stopped.why : stopped.ask) : lecture ? lectured(lecture) : talk.hint || speech(); if (words.textContent !== text) { words.textContent = text; fit(); }
+  byId('retry').hidden = !(fault && owns); byId('new-game').disabled = !owns; byId('skill').value = game.state.skill; byId('skill').disabled = !playable(); for (const id of ['back', 'leave']) byId(id).hidden = !stopped; byId('why').hidden = !stopped || !!stopped.told; for (const id of ['hint', 'more']) byId(id).hidden = !!stopped || !!lecture; byId('study').hidden = byId('hint').hidden || over; byId('study').disabled = !playable(); if (over) byId('hint').hidden = true; byId('again').hidden = !over; byId('again').disabled = !owns;
+  byId('enough').hidden = !lecture; byId('enough').textContent = lecture?.kept ? 'Верни фигуры' : 'Хватит'; byId('next').hidden = !lecture || !['talk', 'end'].includes(lecture.phase); if (lecture) byId('next').textContent = lecture.phase === 'end' ? 'Покажи ещё раз' : lecture.page < lecture.pages?.length - 1 ? 'Дальше' : 'Покажи на доске'; byId('hint').disabled = !playable(); byId('hint').textContent = hinted === 1 ? 'Покажи ход' : 'Подскажи';
+  document.body.dataset.state = !owns ? 'watch' : over ? 'over' : stopped ? 'stop' : thinking || moving ? 'yup' : fault ? 'fault' : lecture ? 'study' : 'you';
   if (life) { life.mood.smile = stopped ? .2 : over ? (winner(game) === 'b' ? .75 : .35) : text ? .3 : .12; life.mood.brows = stopped ? .55 : thinking && !moving ? .35 : text ? .3 : 0; }
 }
 const check = () => checked(read(game.position.fen), true);
 const marks = new Float32Array(64);
-function mark() { marks.fill(0); if (!game) return; const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (talk.move && hinted === 2 && !selected) { marks[index(talk.move.slice(0, 2))] = 1; marks[index(talk.move.slice(2, 4))] = 2; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
+function mark() { marks.fill(0); if (!game) return; if (lecture && lecture.phase !== 'think') { const w = lecture.mark ?? (lecture.phase === 'talk' && lecture.page === lecture.pages.length - 1 ? lecture.line[0] : null); if (w) { marks[index(w.slice(0, 2))] = lecture.mark ? 3 : 1; marks[index(w.slice(2, 4))] = lecture.mark ? 3 : 2; } return; } const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (talk.move && hinted === 2 && !selected) { marks[index(talk.move.slice(0, 2))] = 1; marks[index(talk.move.slice(2, 4))] = 2; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
 // What is seen under the finger comes first, then the square, then what the finger only passed near. A piece that cannot move does not catch the touch.
 function tap(x, y) {
   byId('more').open = false; if (!playable()) return; const cell = scene.info.cell, hit = scene.touch(x, y, pieces.filter(p => p.at), life.P.d.outline), f = Math.floor(hit.x / cell + 4), r = Math.floor((hit.y - YB) / cell + 4), at = id => pieces.find(p => p.id === id).at, all = options(game.position);
@@ -143,8 +181,8 @@ function tap(x, y) {
 function frame(ms) {
   const t = ms / 1000, dt = clock === null ? 1 / 60 : Math.min(.1, Math.max(.001, t - clock)); clock = t;
   slides = slides.filter(s => {
-    if (s.track) { const k = Math.max(0, (t - s.since) * 60), n = s.track.p.length / 4 - 1, i = Math.min(n - 1, Math.floor(k)), u = Math.min(1, k - i), v = c => s.track.p[i * 4 + c] * (1 - u) + s.track.p[(i + 1) * 4 + c] * u; if (k >= n || k / 60 > s.track.come + .1) { const q = c => s.track.p[n * 4 + c]; Object.assign(s.p, {x: q(0), y: q(1), z: 0, yaw: s.p.kind === 'n' ? s.yaw + q(3) : s.yaw}); return false; } Object.assign(s.p, {x: v(0), y: v(1), z: v(2), yaw: s.yaw + v(3)}); return true; }
-    const u = Math.max(0, Math.min(1, (t - s.since) / s.take)), w = soft(u); Object.assign(s.p, {x: s.from[0] + (s.to[0] - s.from[0]) * w, y: s.from[1] + (s.to[1] - s.from[1]) * w, z: s.high * 4 * w * (1 - w)}); return u < 1; });
+    if (s.track) { const k = Math.max(0, (t - s.since) * 60); if (k / 60 < s.track.go - .05) return true; s.yaw ??= s.p.yaw; const n = s.track.p.length / 4 - 1, i = Math.min(n - 1, Math.floor(k)), u = Math.min(1, k - i), v = c => s.track.p[i * 4 + c] * (1 - u) + s.track.p[(i + 1) * 4 + c] * u; if (k >= n || k / 60 > s.track.come + .1) { const q = c => s.track.p[n * 4 + c]; Object.assign(s.p, {x: q(0), y: q(1), z: 0, yaw: s.p.kind === 'n' ? s.yaw + q(3) : s.yaw}); return false; } Object.assign(s.p, {x: v(0), y: v(1), z: v(2), yaw: s.yaw + v(3)}); return true; }
+    const u = Math.max(0, Math.min(1, (t - s.since) / s.take)), w = soft(u); Object.assign(s.p, {x: s.from[0] + (s.to[0] - s.from[0]) * w, y: s.from[1] + (s.to[1] - s.from[1]) * w, z: s.high * 4 * w * (1 - w)}); if (s.turn) s.p.yaw = s.turn[0] + (s.turn[1] - s.turn[0]) * w; return u < 1; });
   const face = life.tick(t, dt, scene.Q, scene.T); mark(); scene.draw({Q: scene.Q, T: scene.T, face, pieces, marks, fur});
 }
 function run() {
@@ -160,10 +198,20 @@ async function start() {
   byId('back').onclick = takeBack; byId('leave').onclick = leave; byId('why').onclick = () => { if (stopped) { stopped.told = true; show(); } }; byId('hint').onclick = advise; addEventListener('resize', () => setTimeout(fit, 150));
   open(); show(); setFur(fur); planned([{id: 'p0', to: [0, YB]}]).catch(() => {});       // the first plan is slow: do it now, for nothing
   byId('view').addEventListener('click', e => tap(e.clientX, e.clientY)); byId('view').addEventListener('webglcontextlost', e => { e.preventDefault(); byId('status').textContent = 'Телефону не хватило сил на 3D. Обновите страницу.'; });
-  byId('new-game').onclick = () => { if (!game.state.moves.length || !active(game)) return reset(); closeSheets(); asked = 'new'; byId('ask').hidden = false; }; byId('ask-yes').onclick = reset; byId('ask-no').onclick = closeSheets; byId('retry').onclick = () => reply();
+  const fresh = () => { if (!game.state.moves.length || !active(game)) return reset(); closeSheets(); asked = 'new'; byId('ask').hidden = false; }; byId('new-game').onclick = byId('again').onclick = () => { byId('more').open = false; enough(); fresh(); }; byId('study').onclick = analyse; byId('next').onclick = forward; byId('enough').onclick = enough; byId('ask-yes').onclick = reset; byId('ask-no').onclick = closeSheets; byId('retry').onclick = () => reply();
   byId('promotion').querySelectorAll('button').forEach(b => { b.onclick = () => { const m = asked?.find?.(q => q.uci.endsWith(b.dataset.piece)); closeSheets(); if (m) you(m.uci); }; }); document.querySelectorAll('[data-fur]').forEach(b => { b.onclick = () => setFur(Number(b.dataset.fur)); }); byId('skill').onchange = e => { if (playable()) commit({type: 'skill', skill: e.target.valueAsNumber}); };
-  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setUp, yupMoves, playerMoves, options, analyze, show, get stopped() { return stopped; }, get lesson() { return lesson; }, get talk() { return talk; }};
+  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setUp, yupMoves, playerMoves, options, analyze, show, get stopped() { return stopped; }, get lesson() { return lesson; }, get talk() { return talk; }, get lecture() { return lecture; }, get deep() { return deep; }};
   // Only one tab leads the game.
-  const lead = () => navigator.locks.request(KEY, async () => { open(); owns = true; show(); document.body.dataset.ready = 'yes'; reply(); await new Promise(() => {}); }); lead(); show(); if (!query.has('still')) run();
+  const lead = () => navigator.locks.request(KEY, async () => { open(); owns = true; show(); document.body.dataset.ready = 'yes'; reply(); await new Promise(() => {}); }); lead(); show(); if (!query.has('still')) run(); keepOffline().catch(error => { console.warn(error); byId('kept').textContent = NOT_KEPT; });
+}
+
+// ---------- without a network: sw.js keeps every file of the game in this browser
+const NOT_KEPT = 'Игра не сохранилась на телефон. Без интернета она не откроется.';
+async function keepOffline() {
+  const opened = performance.now(), sw = navigator.serviceWorker, note = t => { byId('kept').textContent = t; }; if (!sw) return note(NOT_KEPT); const had = !!sw.controller, reg = await sw.register('sw.js'), take = w => w?.addEventListener('statechange', () => { if (w.state === 'installed' && reg.active) w.postMessage('take'); if (w.state === 'redundant' && !reg.active) note(NOT_KEPT); });
+  take(reg.installing); reg.addEventListener('updatefound', () => take(reg.installing)); if (reg.waiting && reg.active) reg.waiting.postMessage('take');
+  // A new release has come: show it at once if nothing has been done here yet, otherwise the next time the game is opened.
+  const moves = game.state.revision; sw.addEventListener('controllerchange', () => { if (had && performance.now() - opened < 60000 && game.state.revision === moves && playable() && !selected) location.reload(); });
+  await sw.ready; if (navigator.userAgentData) navigator.storage?.persist?.().catch(() => {}); note('Игра сохранена на телефоне и работает без интернета.');
 }
 start().catch(error => { console.error(error); byId('status').textContent = /3D/.test(error.message) ? error.message : 'Не получилось начать. Обновите страницу.'; });
