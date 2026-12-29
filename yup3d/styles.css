@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #26332a; color: #f5eddf; font: 16px/1.4 system-ui, sans-serif; overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#note { position: fixed; inset: 40% 24px auto; margin: 0; text-align: center; font-size: 18px; }
+#note:empty { display: none; }
+.bar { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #141b17d9; }
+fieldset { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; }
+legend { float: left; padding: 0; margin-right: 6px; }
+button { min-width: 52px; min-height: 44px; padding: 0 10px; border: 1px solid #5c6b60; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+button[aria-pressed="true"] { background: #e7c98f; border-color: #e7c98f; color: #1b1a14; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.fps { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fps strong { display: inline-block; min-width: 2ch; text-align: right; font-size: 20px; }
+.bar a { color: #d5dccf; padding: 10px 0; }
