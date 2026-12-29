@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>Шахматы с Юпом</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#26332a">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,13 +30,18 @@
     <button type="button" id="back" hidden>Взять ход назад</button>
     <button type="button" id="leave" hidden>Оставить</button>
     <button type="button" id="why" hidden>Почему?</button>
-    <button type="button" id="new-game">Новая партия</button>
+    <button type="button" id="next" hidden>Дальше</button>
+    <button type="button" id="enough" hidden>Хватит</button>
+    <button type="button" id="again" hidden>Новая партия</button>
+    <button type="button" id="study">Разбери позицию</button>
     <button type="button" id="hint">Подскажи</button>
     <details id="more">
       <summary>Ещё</summary>
       <div class="menu">
+        <button type="button" id="new-game">Новая партия</button>
         <label>Сила Юпа <input id="skill" type="range" min="0" max="20" step="1"></label>
         <fieldset><legend>Шерсть</legend><button type="button" data-fur="0">нет</button><button type="button" data-fur="10">мало</button><button type="button" data-fur="24">много</button></fieldset>
+        <p id="kept" role="status">Сохраняю игру на телефон, чтобы она работала без интернета…</p>
         <p><strong id="fps">–</strong> кадров/с</p>
         <p><a href="../yup/">Плоская доска, ходы с клавиатуры</a></p>
         <p><a href="credits.html">Авторы моделей</a></p>
