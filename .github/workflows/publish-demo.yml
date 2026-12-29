@@ -1,6 +1,6 @@
 # Exact reviewed publication payload. No build, inference, private data or secrets.
 # Earlier one-time hosted-runner exceptions have been consumed. The owner asked for
-# this release (yup3d/: the flat board and Yup change places; yup/ forwards to yup3d/) on 2026-12-29; it covers this release only.
+# this release (yup3d/: the camera goes round Yup and the table) on 2026-12-29; it covers this release only.
 # Each new release requires a new explicit owner exception before merging/running.
 name: Publish Alfred Chess demo
 'on':
@@ -35,7 +35,7 @@ jobs:
           import hashlib, json, os, pathlib, shutil, subprocess
           static = json.loads(r'''{
             ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "README.md": "a395965301c2251003b5bd3c61c50d83d54dfad9d0c829bac438c04458ef011b",
+            "README.md": "6d0e2da9ca20f73a31b639b1750d60b5a2d2801471d9a8835db363c443d8e50c",
             "app.mjs": "8cbb0ac9eb4d23e2ec2c214161a8d4fd5be01ef906bbe049c68be42a99500e7e",
             "chess.mjs": "631f21a8fcd3c11f6df7bc3b91ade2795bcb13f296d8047ba393d8d0a8993d47",
             "cm-board.mjs": "b7156971cac123b5ac825533655ddb16cfb8ed75cb1951d02f76494c3c8c9462",
@@ -134,23 +134,23 @@ jobs:
             "yup3d/engine.js": "16e426ba7965df075b26014bdc649dffa6a5a6e1622915d152253d7909baa262",
             "yup3d/eye.jpg": "36792e7deb506d7701955506ed48af5fd0dd9b510ae74f1c6d99e19e92a570ed",
             "yup3d/flat.mjs": "8371209c07e3a182e722e23f593f2998662512aa8ede468d28776f58ebbe1dd7",
-            "yup3d/game.mjs": "51c1f9d278f1a43b2bc76c2ac969b37c39935b6ace02d782faa5a79878964b90",
+            "yup3d/game.mjs": "7bbfbff56f7cd1b1c1fb2e233ff90a901cd223c86322d07853fb465a75c32891",
             "yup3d/hands.json": "8c34602165b87806ecc0f557a68ab08f8696e9539290e0edebf8c681210344b0",
             "yup3d/head-normal.jpg": "6764f254e2b6032bea742e7220c4b475f2d6ad300668fb887aa7b939fb3578cb",
             "yup3d/head.jpg": "a62335981f35132b2d39c75ffb66a010a8fcaf3c8b808084be74e73dd2712b37",
             "yup3d/icon-192.png": "9a6ebd5462b70c5c55ab8c80e900ce94cfd080fa7c98553890079a328d787a38",
             "yup3d/icon-512.png": "93a36fa4a100effbc4bbe79e7d9a0189fe91bb6f4ce3ac773b6321b4ca9bd462",
-            "yup3d/index.html": "94eaba7c8d13561652880c4b6ef45ed606ec24b514f0553ba3c4ebddc9c1a4a9",
+            "yup3d/index.html": "55aba3373316dba39c1a5ff9f81ee9b726d7866e4084a2053b766c659c0537e9",
             "yup3d/life.mjs": "1ff30fb6e8e3428dc78540bd75db2950aa698decfb6bf072cedab57fa1cd3538",
             "yup3d/mind.mjs": "37b586b2b662bd14b930c91005890b236727fd3adb05199e8ede34860db3616a",
             "yup3d/plan.mjs": "794f90ee1443eb1a285da915dd6b0f20abe8ddc944d6c8956f87840dbc74e6d8",
             "yup3d/scene.bin": "44a923f5d6286546ff8e7b5415fd2e0aa7d5db18c40dd1b5d0c5e22fe4c65b1f",
             "yup3d/scene.json": "bcf1a4804920af46ac07d20bbb64e4585fa344386e20355ae1422fc744380d3a",
-            "yup3d/scene.mjs": "eec7847545a4d7bacac6a4cd36afdd3e41e28d4c0f40dbd80396c153558c7d8c",
-            "yup3d/shaders.mjs": "b8114b393fa6f8d878f53dbb00121f1541ad0d0f6ede078338c6c0fa9200c66a",
+            "yup3d/scene.mjs": "9d06d3fad262575904c2b3e5aa80843d95c5c38f25cc8f25887efd6550f750db",
+            "yup3d/shaders.mjs": "5b435936bf59ce04337fdea4ce7762af601dd85789f4c378e0e46dcf6e6a7287",
             "yup3d/study.mjs": "b05b73b3dfe86b5f9e507d6e5c35baa00c4069915ceb96bd30b60c5f279117b3",
-            "yup3d/styles.css": "91119fdaa4273bfce631db43e2599756cf1bf5b15d87a6b41c323037517e82b9",
-            "yup3d/sw.js": "176a2b5f996735dca8f0b7f8f41004f307507625758056d92ceec464e59b0607",
+            "yup3d/styles.css": "d3c57b0aeea8a14e6333c7406a767a8f2771f20ec52e8d01fcdd975bb06566d4",
+            "yup3d/sw.js": "2bbf0ef6c21466b0baa02a9213607cfc47fd7b17b8692c8e52e940c8d657bfcf",
             "yup3d/worker.mjs": "b08c99f67d34260f3adc37863c6e537895aecdab0efe88d261350a84160c0f5b",
             "yupdance/app.mjs": "c07d6e84edb83393f2e255489a3a52c364c7357976356eea3c3fe927db823983",
             "yupdance/body.jpg": "47612863dc7d0dbd809eab627c2e30276476d104b5f982e3a2ca4dbe5f2864b1",
@@ -171,7 +171,7 @@ jobs:
             "tests/acceptance.py": "9a0056c16a47742345c5e1e832e4753ffe6344238c0b5d47e87e5354e1982cfb",
             "tests/serve.py": "d2119d908e395e5f534a898e5d6834ec6e1624ecf19efcdee0ae169cbb9f4f88",
             "tests/yup3d_files.py": "39bc1c83f576528a79cafcf52e61f61eef3796b912ffdfa544c67d440a921b12",
-            "tests/yup3d_game.py": "f6d30e66acca90e905a27a37013ee4e158a59794a6c81498828006ebf9f70d08",
+            "tests/yup3d_game.py": "e90273f81849e8ca850e5185af1b81c69501723f831ec4f84a12357965cbcab2",
             "tests/yup3d_moves.mjs": "93392355dda02dad3718d1a2a2fd8027a8be885ca9a58627dc56295b5b6963da",
             "tests/yup_game.py": "7472318756e4f7ca951ed2fa8edd94f92304fc9f987f297f46bfd39527f8a30a"
           }''')
