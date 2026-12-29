@@ -43,6 +43,7 @@ export async function openScene(canvas) {
   const solid = (name, p, n, t) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buffer(p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buffer(n); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.BYTE, true, 0, 0); buffer(t, gl.ELEMENT_ARRAY_BUFFER); things[name] = {v, n: t.length}; };
   for (const k of ['p', 'r', 'n', 'b', 'q', 'k', 'table']) solid(k, A(`${k}_p`), A(`${k}_n`), A(`${k}_t`));
   const h = info.cell * 4; solid('board', new Float32Array([-h, info.boardY - h, info.top, h, info.boardY - h, info.top, h, info.boardY + h, info.top, -h, info.boardY + h, info.top]), new Int8Array([0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0]), new Uint16Array([0, 1, 2, 0, 2, 3]));
+  const flat = (x, y0, y1, z) => new Float32Array([-x, y0, z, x, y0, z, x, y1, z, -x, y1, z]); solid('under', flat(.38, info.boardY - .385, info.boardY + .395, info.top - .008), new Int8Array([0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0]), new Uint16Array([0, 1, 2, 0, 2, 3]));       // the scan of the table has small holes: stone is laid under them
   const empty = gl.createVertexArray();
 
   const B = info.names.length, pose = new Float32Array(B * 8);
@@ -56,14 +57,37 @@ export async function openScene(canvas) {
   pics.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
 
   const SUN = unit([.55, -.62, 1.05]), middle = [0, info.boardY + .22, info.top + .08], sun = mul(box(.72, .72, .1, 3), look(middle.map((v, i) => v + SUN[i] * 1.5), middle));
-  let view, tall = 1, width = 0, height = 0, near = false, last = null;
+  let view, tall = 1, width = 0, height = 0, near = false;
   const wide = {eye: [...info.eye], at: [...info.at]}, narrow = {eye: [0, -1.245, 1.440], at: [0, -.500, .790]}, close = {eye: [0, -1.60, 1.10], at: [0, -.46, .765]};   // on a phone held upright the camera stands higher: the squares are larger under the finger; close: the window over the flat board, where his face matters more than the squares
+  // The camera goes round the table: yaw and pitch from the player's seat, zoom, and how far the middle of the picture is moved. `turn` is where the finger wants it, `cam` is where it is.
+  const HUB = [0, -.42, .80], straight = () => ({yaw: 0, pitch: 0, zoom: 1, off: [0, 0, 0]}), {sin, cos, PI, abs, min, max, hypot, exp} = Math, clamp = (v, a, b) => max(a, min(b, v)), wrap = a => a - 2 * PI * Math.round(a / (2 * PI)); let turn = straight(), cam = straight(), back_ = false; info.you = [...info.eye];
+  const isTurned = () => abs(turn.yaw) + abs(turn.pitch) + abs(turn.zoom - 1) + hypot(...turn.off) > .02;
+  function stand(c, aspect) {
+    const behind = (1 - cos(cam.yaw)) / 2, rise = cam.pitch + .42 * behind, far = cam.zoom * (1 + (aspect < 1 ? .55 : .15) * sin(cam.yaw) ** 2 + (aspect < 1 ? .45 : .30) * behind), s = sin(cam.yaw), k = cos(cam.yaw), mid = [0, HUB[1] + (aspect < 1 ? .17 : .08) * s * s, HUB[2]];       // from the side both he and the board are to be seen
+    const put = (v, size) => { const flat = -v[1], out = flat * cos(rise) - v[2] * sin(rise), up = flat * sin(rise) + v[2] * cos(rise); return [s * out * size + k * v[0], -k * out * size + s * v[0], up * size]; };       // v: from the hub, seen from the seat
+    const at = put(sub(c.at, HUB), 1).map((v, i) => v + mid[i] + cam.off[i]); let arm = put(sub(c.eye, HUB), far).map((v, i) => v + mid[i] + cam.off[i] - at[i]);
+    // never inside him: a ball round his body, seen from the middle of the picture
+    const d = hypot(...arm), u = arm.map(v => v / d), o = sub(at, [0, .06, .92]), b = dot(o, u), q = b * b - dot(o, o) + .52 * .52; if (q > 0 && -b + Math.sqrt(q) > d && isTurned()) arm = u.map(v => v * (-b + Math.sqrt(q)));
+    for (let i = 0; i < 3; i++) { info.at[i] = at[i]; info.eye[i] = at[i] + arm[i]; } info.eye[2] = max(info.eye[2], info.top + .10);
+    const seen = abs(wrap(cam.yaw)) < 2; for (let i = 0; i < 3; i++) info.you[i] = seen ? info.eye[i] : c.eye[i];       // who stands behind him he does not see: he looks at the seat
+  }
+  const rise0 = () => { const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide, v = sub(c.eye, HUB); return Math.atan2(v[2], hypot(v[0], v[1])); };
+  function orbit(dx, dy) { back_ = false; turn.yaw -= dx * .0075; const b = .42 * (1 - cos(turn.yaw)) / 2, r = rise0(); turn.pitch = clamp(turn.pitch + dy * .005, .20 - r - b, 1.47 - r - b); }
+  // k: how much nearer; x, y: the point of the screen that stays where it is; mx, my: how far it is moved, in pixels
+  function zoom(k, x, y, mx = 0, my = 0) {
+    back_ = false; const r = canvas.getBoundingClientRect(), was = turn.zoom; turn.zoom = clamp(turn.zoom / k, .30, 1.6); const z = unit(sub(info.eye, info.at)), right = unit(cross([0, 0, 1], z)), top = cross(z, right), h = hypot(...sub(info.eye, info.at)) * Math.tan(tall / 2) * 2 / r.height, keep = 1 - turn.zoom / was, a = (x - r.left - r.width / 2) * h * keep - mx * h, b = -(y - r.top - r.height / 2) * h * keep + my * h;
+    turn.off = turn.off.map((v, i) => clamp(v + right[i] * a + top[i] * b, [-.35, -.35, -.25][i], [.35, .45, .30][i]));
+  }
+  function front() { cam.yaw = wrap(cam.yaw); turn = straight(); back_ = true; }
+  function step(dt) {
+    turn.pitch = clamp(turn.pitch, .20 - rise0() - .42 * (1 - cos(turn.yaw)) / 2, 1.47 - rise0() - .42 * (1 - cos(turn.yaw)) / 2); const w = 1 - exp(-dt / (back_ ? .16 : .05)); for (const k of ['yaw', 'pitch', 'zoom']) cam[k] = abs(turn[k] - cam[k]) < 5e-4 ? turn[k] : cam[k] + (turn[k] - cam[k]) * w; cam.off = cam.off.map((v, i) => abs(turn.off[i] - v) < 1e-4 ? turn.off[i] : v + (turn.off[i] - v) * w);
+  }
   function fit() {
-    const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide; for (let i = 0; i < 3; i++) { info.eye[i] = c.eye[i]; info.at[i] = c.at[i]; }
+    const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide;
     const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), hh = Math.round(canvas.clientHeight * ratio);
-    if (w === width && hh === height && c === last || !w || !hh) return; last = c; width = canvas.width = w; height = canvas.height = hh;
+    if (!w || !hh) return; if (w !== width || hh !== height) { width = canvas.width = w; height = canvas.height = hh; }
     const aspect = w / hh, film = c === narrow && aspect > .52 ? .62 : 480 / 854, fy0 = 2 * Math.atan(12 / info.lens), fy = c === close ? 2 * Math.atan(Math.max(.27, .33 / aspect)) : aspect < film ? 2 * Math.atan(Math.tan(fy0 / 2) * film / aspect) : fy0;
-    tall = fy; view = mul(lens(fy, aspect, .08, 8), look(info.eye, info.at));
+    tall = fy; stand(c, aspect); view = mul(lens(fy, aspect, .08, 8), look(info.eye, info.at));
   }
   function setPose(Q, T) {
     for (let j = 0; j < B; j++) { const o = j * 8; for (let c = 0; c < 4; c++) pose[o + c] = Q[j * 4 + c]; for (let c = 0; c < 3; c++) pose[o + 4 + c] = T[j * 3 + c]; }
@@ -83,11 +107,11 @@ export async function openScene(canvas) {
     }
     if (!table) return;
     gl.uniform3f(u.uMove, 0, 0, 0); gl.uniform2f(u.uTurn, 1, 0);
-    for (const [name, kind] of [['table', 2], ['board', 3]]) { gl.uniform1i(u.uKind, kind); gl.bindVertexArray(things[name].v); gl.drawElements(gl.TRIANGLES, things[name].n, gl.UNSIGNED_SHORT, 0); }
+    for (const [name, kind] of [['table', 2], ['under', 2], ['board', 3]]) { gl.uniform1i(u.uKind, kind); gl.bindVertexArray(things[name].v); gl.drawElements(gl.TRIANGLES, things[name].n, gl.UNSIGNED_SHORT, 0); }
   }
   // now: {Q, T, face, pieces, marks, fur}
   function draw(now) {
-    fit(); setPose(now.Q, now.T); const fur = now.fur; gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+    step(now.dt ?? 1 / 60); fit(); setPose(now.Q, now.T); const fur = now.fur; gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.viewport(0, 0, SIZE, SIZE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     let u = use(shade, sun, now); solids(u, now, false); gl.uniform1i(u.uKind, 0); gl.bindVertexArray(body); gl.drawElements(gl.TRIANGLES, all.length, INDEX, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -96,7 +120,7 @@ export async function openScene(canvas) {
       u = use(coat, view, now); gl.uniform1i(u.uKind, 0); gl.uniform1f(u.uLayers, fur); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(body);
       gl.drawElementsInstanced(gl.TRIANGLES, hairy.length, INDEX, all.byteLength, fur); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
-    gl.useProgram(back.p); gl.uniform1f(back.u.uAspect, width / height); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+    gl.useProgram(back.p); gl.uniform1f(back.u.uAspect, width / height); gl.uniform2f(back.u.uTurn, wrap(cam.yaw), cam.pitch + .42 * (1 - cos(cam.yaw)) / 2); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   }
 
   // A ray from the eye through a point of the screen: the place on the stone, and the pieces it meets or passes near, the likeliest first.
@@ -110,6 +134,6 @@ export async function openScene(canvas) {
     const order = a => a.sort((p, q) => p.by - q.by).map(p => p.id), u = (info.top - e[2]) / d[2]; return {met: order(met), near: order(near), x: e[0] + d[0] * u, y: e[1] + d[1] * u};
   }
   // Where the near edge of the board is on the screen, in CSS pixels.
-  function edge() { fit(); if (!view) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
-  return {info, draw, touch, edge, set near(v) { near = v; }};
+  function edge() { fit(); if (!view || isTurned()) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
+  return {info, draw, touch, edge, orbit, zoom, front, get turned() { return isTurned(); }, get cam() { return cam; }, set near(v) { near = v; }};
 }

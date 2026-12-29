@@ -2,7 +2,7 @@
 html, body { margin: 0; height: 100%; background: #26332a; color: #f5eddf; font: 16px/1.4 system-ui, sans-serif; overflow: hidden; }
 [hidden] { display: none !important; }
 p { margin: 0; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-tap-highlight-color: transparent; }
 header { position: fixed; left: 0; right: 0; top: max(14px, env(safe-area-inset-top)); padding: 0 16px; text-align: center; pointer-events: none; text-shadow: 0 1px 6px #0f1a12, 0 0 2px #0f1a12; }
 #status { font-size: 16px; color: #e3e6d8; }
 #words { position: fixed; left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: 30rem; margin: 0 auto; padding: 8px 14px; border-radius: 14px; background: #141b17d9; font-size: 20px; line-height: 1.3; text-shadow: none; white-space: pre-line; }
@@ -49,3 +49,6 @@ legend { padding: 0; margin-bottom: 4px; }
   [data-view=board] { --side: min(calc(100dvh - var(--foot) - 12px), 60vw); --yup: calc(100dvh - var(--foot) - var(--say)); --say: clamp(74px, 26vh, 190px); }
   [data-view=board] #view, [data-view=board] #swap { width: calc(100vw - var(--side) - 12px); } [data-view=board] #flat { top: 12px; left: auto; right: 12px; } [data-view=board] #words { right: calc(var(--side) + 12px); } [data-view=board] header { max-width: 15vw; }
 }
+#swap { touch-action: none; }
+#front { position: fixed; min-height: 34px; padding: 0 12px; font-size: 14px; background: #141b17d9; border-radius: 8px; } [data-view=yup] #front { right: 12px; top: calc(12px + var(--top) + var(--mini) - 34px); } [data-view=board] #front { left: 12px; top: calc(var(--yup) - 44px); }
+@media (min-aspect-ratio: 3/4) { [data-view=yup] #front { right: max(16px, env(safe-area-inset-right)); top: calc(24px + var(--top) + var(--mini)); } }
