@@ -56,13 +56,13 @@ export async function openScene(canvas) {
   pics.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
 
   const SUN = unit([.55, -.62, 1.05]), middle = [0, info.boardY + .22, info.top + .08], sun = mul(box(.72, .72, .1, 3), look(middle.map((v, i) => v + SUN[i] * 1.5), middle));
-  let view, tall = 1, width = 0, height = 0;
-  const wide = {eye: [...info.eye], at: [...info.at]}, narrow = {eye: [0, -1.245, 1.440], at: [0, -.500, .790]};   // on a phone held upright the camera stands higher: the squares are larger under the finger
+  let view, tall = 1, width = 0, height = 0, near = false, last = null;
+  const wide = {eye: [...info.eye], at: [...info.at]}, narrow = {eye: [0, -1.245, 1.440], at: [0, -.500, .790]}, close = {eye: [0, -1.60, 1.10], at: [0, -.46, .765]};   // on a phone held upright the camera stands higher: the squares are larger under the finger; close: the window over the flat board, where his face matters more than the squares
   function fit() {
-    const c = canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide; for (let i = 0; i < 3; i++) { info.eye[i] = c.eye[i]; info.at[i] = c.at[i]; }
+    const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide; for (let i = 0; i < 3; i++) { info.eye[i] = c.eye[i]; info.at[i] = c.at[i]; }
     const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), hh = Math.round(canvas.clientHeight * ratio);
-    if (w === width && hh === height) return; width = canvas.width = w; height = canvas.height = hh;
-    const aspect = w / hh, film = c === narrow && aspect > .52 ? .62 : 480 / 854, fy0 = 2 * Math.atan(12 / info.lens), fy = aspect < film ? 2 * Math.atan(Math.tan(fy0 / 2) * film / aspect) : fy0;
+    if (w === width && hh === height && c === last || !w || !hh) return; last = c; width = canvas.width = w; height = canvas.height = hh;
+    const aspect = w / hh, film = c === narrow && aspect > .52 ? .62 : 480 / 854, fy0 = 2 * Math.atan(12 / info.lens), fy = c === close ? 2 * Math.atan(Math.max(.27, .33 / aspect)) : aspect < film ? 2 * Math.atan(Math.tan(fy0 / 2) * film / aspect) : fy0;
     tall = fy; view = mul(lens(fy, aspect, .08, 8), look(info.eye, info.at));
   }
   function setPose(Q, T) {
@@ -110,6 +110,6 @@ export async function openScene(canvas) {
     const order = a => a.sort((p, q) => p.by - q.by).map(p => p.id), u = (info.top - e[2]) / d[2]; return {met: order(met), near: order(near), x: e[0] + d[0] * u, y: e[1] + d[1] * u};
   }
   // Where the near edge of the board is on the screen, in CSS pixels.
-  function edge() { if (!view) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
-  return {info, draw, touch, edge};
+  function edge() { fit(); if (!view) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
+  return {info, draw, touch, edge, set near(v) { near = v; }};
 }

@@ -1,6 +1,6 @@
 # Exact reviewed publication payload. No build, inference, private data or secrets.
 # Earlier one-time hosted-runner exceptions have been consumed. The owner asked for
-# this release (yup3d/: Yup analyses a position and shows the line; the game works offline) on 2026-12-29; it covers this release only.
+# this release (yup3d/: the flat board and Yup change places; yup/ forwards to yup3d/) on 2026-12-29; it covers this release only.
 # Each new release requires a new explicit owner exception before merging/running.
 name: Publish Alfred Chess demo
 'on':
@@ -35,7 +35,7 @@ jobs:
           import hashlib, json, os, pathlib, shutil, subprocess
           static = json.loads(r'''{
             ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "README.md": "c4faeab3362398ad3d2afb6033c704afaaff36d2b39fc073e49a7ea3a0269eea",
+            "README.md": "a395965301c2251003b5bd3c61c50d83d54dfad9d0c829bac438c04458ef011b",
             "app.mjs": "8cbb0ac9eb4d23e2ec2c214161a8d4fd5be01ef906bbe049c68be42a99500e7e",
             "chess.mjs": "631f21a8fcd3c11f6df7bc3b91ade2795bcb13f296d8047ba393d8d0a8993d47",
             "cm-board.mjs": "b7156971cac123b5ac825533655ddb16cfb8ed75cb1951d02f76494c3c8c9462",
@@ -123,33 +123,34 @@ jobs:
             "yup/faces/scratch.jpg": "2e3533f5b1d6feefd68f21ba0a99ff0d7fda8adf134afea495f970a0a4252bf0",
             "yup/faces/think.jpg": "74fbaaee117a8eb4dfa6f53b8801ea1a4e5368b71042ac9de78557fc5a8fa580",
             "yup/faces/you.jpg": "eaa7d91f7a8ae5653296bf834076e249e251003652e17a2b81704f837f9a55b6",
-            "yup/index.html": "35b981b4155e904f95c22d7324a57fc2bbe1da32f070d94ba7ed22b0fb40d51e",
+            "yup/index.html": "759ab3d610ff679b5fe923c707b3f32a7108ce4851890c13b2ad0d45aba9f359",
             "yup/styles.css": "11b3aef87d6ec3483667d7ee1eb67d7faa0c19e1af1070c66013923528c73f4b",
             "yup/yup.mjs": "8ed3aa5a74d1538ab0e3d1d8436c4a7c7690825f2601e9d4484df63fc8a0b1b5",
             "yup3d/app.webmanifest": "fa4e0ffc96b8cad9cc4242d17ef9d9b6025dda75cfd6b4f82f9f78030255495d",
             "yup3d/body.jpg": "47612863dc7d0dbd809eab627c2e30276476d104b5f982e3a2ca4dbe5f2864b1",
             "yup3d/body.mjs": "7203973a3060c8f6ce738e5db5315ae17b845c4da427fcd54ec812b04759d8c4",
             "yup3d/coach.mjs": "17abaa77e1c4d51522ef20b806b79aea63aa677c2964469b22cfdcaa198dc761",
-            "yup3d/credits.html": "af0199a9b310cb31ae1a24b7b662254753b45a8eff51fb629409c07ea44ddea8",
+            "yup3d/credits.html": "c4837845aa6a8e82ec12fd746f3aff2323b690a0318801e75d42fa24e3e2418b",
             "yup3d/engine.js": "16e426ba7965df075b26014bdc649dffa6a5a6e1622915d152253d7909baa262",
             "yup3d/eye.jpg": "36792e7deb506d7701955506ed48af5fd0dd9b510ae74f1c6d99e19e92a570ed",
-            "yup3d/game.mjs": "1fdb45951f044ad62a0e82897d00dc7b6d789ff3dd4199442bedbcdc9f998078",
+            "yup3d/flat.mjs": "8371209c07e3a182e722e23f593f2998662512aa8ede468d28776f58ebbe1dd7",
+            "yup3d/game.mjs": "51c1f9d278f1a43b2bc76c2ac969b37c39935b6ace02d782faa5a79878964b90",
             "yup3d/hands.json": "8c34602165b87806ecc0f557a68ab08f8696e9539290e0edebf8c681210344b0",
             "yup3d/head-normal.jpg": "6764f254e2b6032bea742e7220c4b475f2d6ad300668fb887aa7b939fb3578cb",
             "yup3d/head.jpg": "a62335981f35132b2d39c75ffb66a010a8fcaf3c8b808084be74e73dd2712b37",
             "yup3d/icon-192.png": "9a6ebd5462b70c5c55ab8c80e900ce94cfd080fa7c98553890079a328d787a38",
             "yup3d/icon-512.png": "93a36fa4a100effbc4bbe79e7d9a0189fe91bb6f4ce3ac773b6321b4ca9bd462",
-            "yup3d/index.html": "08d9af6070aef8172ee7ba729fa41b6b799f14635c5778bbee5127c8c6575a4c",
-            "yup3d/life.mjs": "6db68309a550a164ecbdf1eabb40afd8adc14aed3dfbf2663214c0362595a220",
+            "yup3d/index.html": "94eaba7c8d13561652880c4b6ef45ed606ec24b514f0553ba3c4ebddc9c1a4a9",
+            "yup3d/life.mjs": "1ff30fb6e8e3428dc78540bd75db2950aa698decfb6bf072cedab57fa1cd3538",
             "yup3d/mind.mjs": "37b586b2b662bd14b930c91005890b236727fd3adb05199e8ede34860db3616a",
             "yup3d/plan.mjs": "794f90ee1443eb1a285da915dd6b0f20abe8ddc944d6c8956f87840dbc74e6d8",
             "yup3d/scene.bin": "44a923f5d6286546ff8e7b5415fd2e0aa7d5db18c40dd1b5d0c5e22fe4c65b1f",
             "yup3d/scene.json": "bcf1a4804920af46ac07d20bbb64e4585fa344386e20355ae1422fc744380d3a",
-            "yup3d/scene.mjs": "f2c9e483122f7936b0e2c95f7e66eb0e1b156d7ccdec24830b143b87bff9fe6e",
+            "yup3d/scene.mjs": "eec7847545a4d7bacac6a4cd36afdd3e41e28d4c0f40dbd80396c153558c7d8c",
             "yup3d/shaders.mjs": "b8114b393fa6f8d878f53dbb00121f1541ad0d0f6ede078338c6c0fa9200c66a",
             "yup3d/study.mjs": "b05b73b3dfe86b5f9e507d6e5c35baa00c4069915ceb96bd30b60c5f279117b3",
-            "yup3d/styles.css": "0dbb47e7696bd95484d93d6183d00172d48c01a25eab49094e3284516ca20b59",
-            "yup3d/sw.js": "6f76cef15d479cc046e9834be3475eb94a11700dab84e0b7b035d4854889c808",
+            "yup3d/styles.css": "91119fdaa4273bfce631db43e2599756cf1bf5b15d87a6b41c323037517e82b9",
+            "yup3d/sw.js": "176a2b5f996735dca8f0b7f8f41004f307507625758056d92ceec464e59b0607",
             "yup3d/worker.mjs": "b08c99f67d34260f3adc37863c6e537895aecdab0efe88d261350a84160c0f5b",
             "yupdance/app.mjs": "c07d6e84edb83393f2e255489a3a52c364c7357976356eea3c3fe927db823983",
             "yupdance/body.jpg": "47612863dc7d0dbd809eab627c2e30276476d104b5f982e3a2ca4dbe5f2864b1",
@@ -169,8 +170,8 @@ jobs:
             "tests/README.md": "2faddb252e8ade6637c6c5cf49c589031d1ef028e3e7d166063d8c3ef139ddb8",
             "tests/acceptance.py": "9a0056c16a47742345c5e1e832e4753ffe6344238c0b5d47e87e5354e1982cfb",
             "tests/serve.py": "d2119d908e395e5f534a898e5d6834ec6e1624ecf19efcdee0ae169cbb9f4f88",
-            "tests/yup3d_files.py": "249996c3b405e7d5fdfc42bff457191d51e17faa9925a03e8e0b6153c1d7654a",
-            "tests/yup3d_game.py": "7867083f378b84239b482cced78b8ba6966c60bf45d0741beb2103a8cf69d5ed",
+            "tests/yup3d_files.py": "39bc1c83f576528a79cafcf52e61f61eef3796b912ffdfa544c67d440a921b12",
+            "tests/yup3d_game.py": "f6d30e66acca90e905a27a37013ee4e158a59794a6c81498828006ebf9f70d08",
             "tests/yup3d_moves.mjs": "93392355dda02dad3718d1a2a2fd8027a8be885ca9a58627dc56295b5b6963da",
             "tests/yup_game.py": "7472318756e4f7ca951ed2fa8edd94f92304fc9f987f297f46bfd39527f8a30a"
           }''')
