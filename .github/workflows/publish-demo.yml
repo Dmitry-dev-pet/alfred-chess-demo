@@ -35,7 +35,7 @@ jobs:
           import hashlib, json, os, pathlib, shutil, subprocess
           static = json.loads(r'''{
             ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "README.md": "8c2c7c0b23afd66be457e3eeae0bc7d26ebde84b934824cce44bcc44a7675a58",
+            "README.md": "c2f5cbc3b6f644ff2f45e3260acb9de4f111b0066e38f8c51b9547fececabc7a",
             "app.mjs": "8cbb0ac9eb4d23e2ec2c214161a8d4fd5be01ef906bbe049c68be42a99500e7e",
             "chess.mjs": "631f21a8fcd3c11f6df7bc3b91ade2795bcb13f296d8047ba393d8d0a8993d47",
             "cm-board.mjs": "b7156971cac123b5ac825533655ddb16cfb8ed75cb1951d02f76494c3c8c9462",
@@ -142,7 +142,19 @@ jobs:
             "yup3d/scene.mjs": "bf88b375e6eec85819f66cca466b1ac1a36a0768d00c5e653196218c60ecf5d4",
             "yup3d/shaders.mjs": "b8114b393fa6f8d878f53dbb00121f1541ad0d0f6ede078338c6c0fa9200c66a",
             "yup3d/styles.css": "8237534e981a344894f1b69436c3e3f836e9fd8c23cbe5371cc9a59beb3e02b3",
-            "yup3d/worker.mjs": "b08c99f67d34260f3adc37863c6e537895aecdab0efe88d261350a84160c0f5b"
+            "yup3d/worker.mjs": "b08c99f67d34260f3adc37863c6e537895aecdab0efe88d261350a84160c0f5b",
+            "yupdance/app.mjs": "c07d6e84edb83393f2e255489a3a52c364c7357976356eea3c3fe927db823983",
+            "yupdance/body.jpg": "47612863dc7d0dbd809eab627c2e30276476d104b5f982e3a2ca4dbe5f2864b1",
+            "yupdance/credits.html": "4ae94044729bb4490c64806c75944f291b5bbc57b43d4c15a1f4532292ed1bea",
+            "yupdance/eye.jpg": "36792e7deb506d7701955506ed48af5fd0dd9b510ae74f1c6d99e19e92a570ed",
+            "yupdance/hall.mjs": "fea55dfdb40eb1db246801ad1758076c0e77026b929453e737d248aac9b6a655",
+            "yupdance/head-normal.jpg": "6764f254e2b6032bea742e7220c4b475f2d6ad300668fb887aa7b939fb3578cb",
+            "yupdance/head.jpg": "a62335981f35132b2d39c75ffb66a010a8fcaf3c8b808084be74e73dd2712b37",
+            "yupdance/index.html": "5acf04b37ef5bedd34bffc6f459f29e37fae5212480b66685a715e930940b4a0",
+            "yupdance/scene.bin": "4335f607fe9de0fa17052549c7c187b9f417463da71431d7b479688a35111e7b",
+            "yupdance/scene.json": "488b57a46f33b4509819abe09fdc2470b9ba90f6844c156ab3948e1c7f06b55e",
+            "yupdance/shaders.mjs": "f471271329b87bb5e3c7c6df4adc6a1fcef7bd54fe3f6473a17d8303e99c85d5",
+            "yupdance/styles.css": "1bc45b8210b182705d1359dddd91cf08fc9e6e41d3153040a5b9d5571c34c9aa"
           }''')
           repository_only = json.loads(r'''{
             "docs/COACH_CONNECTION.md": "1f220677a0b840b7c015597d463b8c8fd038ecc57a2cce3ab25c7e0b9a9a2913",

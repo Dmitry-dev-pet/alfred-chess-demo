@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Yup in the gym</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="view" role="img" aria-label="Yup, a digital chimpanzee, dances in a gym. Drag to look around him."></canvas>
+  <p id="note" role="status"></p>
+  <p id="hint"></p>
+  <div class="bar">
+    <div class="looks" role="group" id="looks">
+      <button type="button" data-look="fur"></button>
+      <button type="button" data-look="skin"></button>
+      <button type="button" data-look="bones"></button>
+    </div>
+    <div class="tools">
+      <button type="button" id="play"></button>
+      <button type="button" id="slow" aria-pressed="false"></button>
+      <button type="button" id="sound" aria-pressed="false"></button>
+      <button type="button" id="camera" aria-pressed="true"></button>
+    </div>
+    <p class="small"><a href="credits.html" id="credits"></a> <span id="fps"></span></p>
+  </div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

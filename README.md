@@ -26,6 +26,10 @@ No movement is recorded. `plan.mjs` works out each move in a Worker: where the h
 
 Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
 
+## Yup in the gym, a film one can turn (`yupdance/`)
+
+A separate page, `/alfred-chess-demo/yupdance/`: the browser draws Yup's gym dance (WebGL 2, no libraries) in a loop of 40 beats. The camera flies as in the film until a finger takes it; the buttons show his fur, his skin or his skeleton. The sound is a plain beat made by the page itself, the song of the film is not included. No remote requests, nothing is saved. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yupdance/credits.html). For tests, `?fps=1` shows the frames per second.
+
 ## Development and verification
 
 Serve this directory from an HTTP server bound to `127.0.0.1`, or use HTTPS. Opening `index.html` as a local `file:` URL is insufficient for module, Worker and Web Locks behavior. Keep the Pages project prefix `/alfred-chess-demo/` when verifying a release. No package installation is needed for the site.
