@@ -28,9 +28,11 @@ Yup is a trainer. Before he answers, `mind.mjs` (one Stockfish for the whole gam
 
 While the player thinks, the engine goes on thinking about the same position (up to 9 seconds) and gives way as soon as it is needed. The button «Разбери позицию» asks for an analysis: who stands better and why, what Yup threatens, what to play; then he plays the line with his own hand and puts the pieces back. The moves and the count are the engine's, the reasons come from rules in `study.mjs`; where no rule speaks he shows the moves instead of inventing a reason.
 
+Two views of one game: Yup large with a small flat board in the corner, or the flat board large (`flat.mjs`: tap, drag, arrow keys) with Yup in the window above it. The small one, when touched, becomes the large one; the choice is kept. On the flat board the player's move stands at once and Yup carries the wooden piece after it. The drawings of the flat pieces come from `vendor/cm-chessboard` (CC BY-SA 3.0).
+
 Without a network: `sw.js` keeps every file of the 3D game (about 5 MB) in the browser, so it opens and plays offline, and can be put on the home screen. Only the memory of masters' games (Lichess) needs a network. After any change of a kept file run `python tests/yup3d_files.py`: it writes the list and the numbers of the files into `sw.js`.
 
-Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save|trap|coach|study|offline CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
+Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save|trap|coach|study|views|offline CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
 
 ## Yup in the gym, a film one can turn (`yupdance/`)
 

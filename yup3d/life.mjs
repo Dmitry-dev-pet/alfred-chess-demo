@@ -9,7 +9,7 @@ export class Life {
   start(plan, time) { this.plan = plan; this.since = time; this.looked = -1; }
   get moving() { return !!this.plan; }
   // The game was started anew in the middle of a move: the hand goes home from where it is.
-  drop(time) { if (this.plan && this.now) this.fade = {...this.now, since: time}; this.plan = null; }
+  drop(time, take = .7) { if (this.plan && this.now) this.fade = {...this.now, since: time, take}; this.plan = null; }
   watch(point, seconds, time) { this.idle = point; this.idleAt = time + seconds; }
   // where: puts the bones into Q and T; returns the face (blink, smile, brows)
   tick(time, dt, Q, T) {
@@ -23,7 +23,7 @@ export class Life {
     }
     this.now = {s: {...s}, R, L, eR, eL}; const o = this.fade;
     if (o) {
-      const u = soft((time - o.since) / .7), mix = (a, b) => a + (b - a) * u, many = (a, b) => b.map((v, i) => mix(a[i], v)); if (u >= 1) this.fade = null;
+      const u = soft((time - o.since) / o.take), mix = (a, b) => a + (b - a) * u, many = (a, b) => b.map((v, i) => mix(a[i], v)); if (u >= 1) this.fade = null;
       for (const k of ['lean', 'to', 'fwd', 'busy']) s[k] = mix(o.s[k], s[k]); eR = mix(o.eR, eR); eL = mix(o.eL, eL); R = {R: square(o.R.R, R.R, u), t: many(o.R.t, R.t), f: many(o.R.f, R.f)}; L = {...L, t: many(o.L.t, L.t)};
     }
     if (!aim) { if (time > this.idleAt) { const c = random(); this.watch(c < .35 ? this.eye : [(random() - .5) * .34, YB + (random() - .5) * .34, TOP + .03], 1.6 + 3 * random(), time); } aim = this.idle; }
