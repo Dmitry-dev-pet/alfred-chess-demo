@@ -22,6 +22,10 @@ A separate page, `/alfred-chess-demo/yup/`, next to the unchanged demo. Yup play
 
 A separate test page, `/alfred-chess-demo/yup3d/`: the browser itself draws Yup at the board (WebGL 2, no libraries) while he makes three ready-made moves in a loop. It is not a game yet. The buttons change the amount of fur, and the page shows the frames per second, to learn what a phone can carry. No remote requests, nothing is saved. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html). For tests, `?at=3.3&fur=24` draws one still moment.
 
+## Yup in the gym, a film one can turn (`yupdance/`)
+
+A separate page, `/alfred-chess-demo/yupdance/`: the browser draws Yup's gym dance (WebGL 2, no libraries) in a loop of 40 beats. The camera flies as in the film until a finger takes it; the buttons show his fur, his skin or his skeleton. The sound is a plain beat made by the page itself, the song of the film is not included. No remote requests, nothing is saved. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yupdance/credits.html). For tests, `?fps=1` shows the frames per second.
+
 ## Development and verification
 
 Serve this directory from an HTTP server bound to `127.0.0.1`, or use HTTPS. Opening `index.html` as a local `file:` URL is insufficient for module, Worker and Web Locks behavior. Keep the Pages project prefix `/alfred-chess-demo/` when verifying a release. No package installation is needed for the site.
