@@ -10,13 +10,9 @@ The board code and CSS are MIT. The unchanged Wikimedia Standard piece sprite (C
 
 ## Yup, the opponent (`yup/`)
 
-A separate page, `/alfred-chess-demo/yup/`, next to the unchanged demo. Yup plays Black. While the position is known, he plays a move that strong players have played before him, the more common the more likely; the number of games that reached the position is on the screen. When that memory ends he says so and plays on alone, with the same Stockfish weakened by the slider. He speaks rarely, and every line follows from a fact of the game: the number of games, Legal's trap (announced only when taking the queen really ends in mate), his own mistake after it has been answered, and a count of moves at the end.
+The first page with Yup, a flat board beside his photographs, is replaced by the game in 3D, which has a flat board of its own: `/alfred-chess-demo/yup/` now forwards to `/alfred-chess-demo/yup3d/`. The 3D game still uses `chess.mjs` (state and rules) and `yup.mjs` (memory and lines) from here; `app.mjs`, `styles.css`, `faces/` and `tests/yup_game.py` belong to the replaced page and are no longer in use.
 
-- **Network:** on this page the moves of the game go to `explorer.lichess.ovh/masters` while Yup remembers. If the database is unreachable he says his memory is silent and plays alone. The demo itself still makes no remote requests.
-- **Saved game:** key `alfred-chess-yup.v1`, separate from the demo.
-- **Shared files:** board, engine and rules come from the parent folder.
-- **Run locally:** `python tests/serve.py`. **Tests:** `tests/acceptance.py` with a base URL ending in `/yup/`, and `tests/yup_game.py`.
-- **Portraits** in `yup/faces/` are frames of the project's own film.
+Yup plays Black. While the position is known, he plays a move that strong players have played before him, the more common the more likely; the number of games that reached the position is on the screen. When that memory ends he says so and plays on alone, with Stockfish weakened by the slider. For this the moves of the game go to `explorer.lichess.ovh/masters`; if the database is unreachable he says his memory is silent and plays alone. The demo itself makes no remote requests. **Run locally:** `python tests/serve.py`.
 
 ## Yup in 3D (`yup3d/`)
 
