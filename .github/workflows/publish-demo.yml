@@ -1,6 +1,6 @@
 # Exact reviewed publication payload. No build, inference, private data or secrets.
 # Earlier one-time hosted-runner exceptions have been consumed. The owner asked for
-# this release (a game with a 3D Yup who moves his pieces himself, yup3d/) on 2026-12-29; it covers this release only.
+# this release (the 3D Yup of yup3d/ becomes a trainer: stops a blunder, gives the move back) on 2026-12-29; it covers this release only.
 # Each new release requires a new explicit owner exception before merging/running.
 name: Publish Alfred Chess demo
 'on':
