@@ -1,5 +1,6 @@
 # Exact reviewed publication payload. No build, inference, private data or secrets.
-# The initial one-time hosted-runner exception has been consumed.
+# Earlier one-time hosted-runner exceptions have been consumed. The owner asked for
+# this release (Yup's page, yup/) on 2026-12-29; it covers this release only.
 # Each new release requires a new explicit owner exception before merging/running.
 name: Publish Alfred Chess demo
 'on':
@@ -34,7 +35,7 @@ jobs:
           import hashlib, json, os, pathlib, shutil, subprocess
           static = json.loads(r'''{
             ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "README.md": "c31ba1eb7525d2c99ef80018fb19bb7df546aa390d9f520e69c7a21ea4b69547",
+            "README.md": "7ef866b9403fec745cd60b3c809ad75c17d56481ee63656835da022cd3678138",
             "app.mjs": "8cbb0ac9eb4d23e2ec2c214161a8d4fd5be01ef906bbe049c68be42a99500e7e",
             "chess.mjs": "631f21a8fcd3c11f6df7bc3b91ade2795bcb13f296d8047ba393d8d0a8993d47",
             "cm-board.mjs": "b7156971cac123b5ac825533655ddb16cfb8ed75cb1951d02f76494c3c8c9462",
@@ -114,12 +115,24 @@ jobs:
             "vendor/cm-chessboard/src/model/Position.js": "65d8bfcb879f16c3aadd6a6e5514f90e9f161ea2028cc2d46427e5b08de7677d",
             "vendor/cm-chessboard/src/view/ChessboardView.js": "cdbbd0f63bd4be43c31c2b5bad118843772a19fe3c907b2e1186caf2665e19bb",
             "vendor/cm-chessboard/src/view/PositionAnimationsQueue.js": "fddb37f73ef1f8fb5f100dc461308415fdf00787c6ab839c811a8abfc5b1bbe1",
-            "vendor/cm-chessboard/src/view/VisualMoveInput.js": "e57a4c45adfe6a09c04a2f771d36294e7ee0819d3d86a18a326dbeb9785a08fb"
+            "vendor/cm-chessboard/src/view/VisualMoveInput.js": "e57a4c45adfe6a09c04a2f771d36294e7ee0819d3d86a18a326dbeb9785a08fb",
+            "yup/app.mjs": "a6c37dd1b980381ca7c64968df2198cfb4de169f36b4d13674c2aeb12b0b8742",
+            "yup/chess.mjs": "ca136cda22866e7646787d005f8f22a75dceaa1c509716c155fbb376194b5c8f",
+            "yup/faces/board.jpg": "e1405b181e7d753133388e10750faeae60cc5338e16a3d1cb01da62db356bf35",
+            "yup/faces/reach.jpg": "24b3f6bab2ac2e77381d233933186e3d10a883d85b27b027d636d5724cb230a4",
+            "yup/faces/scratch.jpg": "2e3533f5b1d6feefd68f21ba0a99ff0d7fda8adf134afea495f970a0a4252bf0",
+            "yup/faces/think.jpg": "74fbaaee117a8eb4dfa6f53b8801ea1a4e5368b71042ac9de78557fc5a8fa580",
+            "yup/faces/you.jpg": "eaa7d91f7a8ae5653296bf834076e249e251003652e17a2b81704f837f9a55b6",
+            "yup/index.html": "35b981b4155e904f95c22d7324a57fc2bbe1da32f070d94ba7ed22b0fb40d51e",
+            "yup/styles.css": "11b3aef87d6ec3483667d7ee1eb67d7faa0c19e1af1070c66013923528c73f4b",
+            "yup/yup.mjs": "8ed3aa5a74d1538ab0e3d1d8436c4a7c7690825f2601e9d4484df63fc8a0b1b5"
           }''')
           repository_only = json.loads(r'''{
             "docs/COACH_CONNECTION.md": "1f220677a0b840b7c015597d463b8c8fd038ecc57a2cce3ab25c7e0b9a9a2913",
             "tests/README.md": "2faddb252e8ade6637c6c5cf49c589031d1ef028e3e7d166063d8c3ef139ddb8",
-            "tests/acceptance.py": "6549dbd08d86bcd1a21d6c0d7d8e83806215b1ca095d36cf7d773a44fed56b2d"
+            "tests/acceptance.py": "9a0056c16a47742345c5e1e832e4753ffe6344238c0b5d47e87e5354e1982cfb",
+            "tests/serve.py": "d2119d908e395e5f534a898e5d6834ec6e1624ecf19efcdee0ae169cbb9f4f88",
+            "tests/yup_game.py": "7472318756e4f7ca951ed2fa8edd94f92304fc9f987f297f46bfd39527f8a30a"
           }''')
           root = pathlib.Path.cwd().resolve()
           tracked = set(subprocess.check_output(['git','ls-files','-z']).decode().rstrip('\0').split('\0'))
