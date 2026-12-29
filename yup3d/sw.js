@@ -9,22 +9,22 @@ const FILES = {
   'engine.js': '16e426ba7965df07',
   'eye.jpg': '36792e7deb506d77',
   'flat.mjs': '8371209c07e3a182',
-  'game.mjs': '51c1f9d278f1a43b',
+  'game.mjs': '7bbfbff56f7cd1b1',
   'hands.json': '8c34602165b87806',
   'head-normal.jpg': '6764f254e2b6032b',
   'head.jpg': 'a62335981f35132b',
   'icon-192.png': '9a6ebd5462b70c5c',
   'icon-512.png': '93a36fa4a100effb',
-  'index.html': '94eaba7c8d135616',
+  'index.html': '55aba3373316dba3',
   'life.mjs': '1ff30fb6e8e3428d',
   'mind.mjs': '37b586b2b662bd14',
   'plan.mjs': '794f90ee1443eb1a',
   'scene.bin': '44a923f5d6286546',
   'scene.json': 'bcf1a4804920af46',
-  'scene.mjs': 'eec7847545a4d7ba',
-  'shaders.mjs': 'b8114b393fa6f8d8',
+  'scene.mjs': '9d06d3fad2625759',
+  'shaders.mjs': '5b435936bf59ce04',
   'study.mjs': 'b05b73b3dfe86b5f',
-  'styles.css': '91119fdaa4273bfc',
+  'styles.css': 'd3c57b0aeea8a14e',
   'worker.mjs': 'b08c99f67d34260f',
   '../engine/esca.wasm.gz': '5358298a211b2085',
   '../engine/stockfish-19-lite-single.js': 'd3344124ab067fb0',
@@ -33,7 +33,7 @@ const FILES = {
   '../yup/yup.mjs': '8ed3aa5a74d1538a',
   '../vendor/cm-chessboard/assets/pieces/standard.svg': 'b85bba95342a9483'
 };
-const PREFIX = 'yup3d-', NAME = PREFIX + 'fa31f9249237', here = new URL('./', self.location).href, urlOf = f => new URL(f, here).href;
+const PREFIX = 'yup3d-', NAME = PREFIX + 'de1148e47b72', here = new URL('./', self.location).href, urlOf = f => new URL(f, here).href;
 async function get(file, sum, old) {
   const url = urlOf(file); for (const c of old) { const r = await c.match(url); if (r && r.headers.get('x-sum') === sum) return r; }
   const r = await fetch(url, {cache: 'no-cache', credentials: 'omit'}); if (!r.ok) throw Error(file + ' ' + r.status); const bytes = await r.arrayBuffer(), got = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);

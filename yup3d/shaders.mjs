@@ -51,7 +51,7 @@ void main() {
   float r = mix(.56, .36, down) * sqrt(max(0., 1. - vHigh / tall)), one = clamp((r - length(d)) / wide + .5, 0., 1.), many = clamp(vMore.y * (1. - vHigh * 1.15), 0., 1.) * .8; cover = mix(one, many, smoothstep(.75, 1.5, wide)); if (cover < .06) discard;
   vec3 t = normalize(vHair + .22 * (e - .5) * length(vHair)), l = uSun, h_ = normalize(l + v); float s = lit() * leaves(.55), tl = dot(t, l), th = dot(t, h_), sl = sqrt(max(0., 1. - tl * tl)), sh = sqrt(max(0., 1. - th * th)), wrap = clamp(dot(n, l) * .65 + .45, 0., 1.);
   float silver = clamp(vMore.z * 1.2, 0., 1.) * step(.12, e.x); vec3 base = mix(vec3(.0085, .0072, .0068) * (.6 + .8 * e.x), vec3(.105, .10, .095), silver); float deep = mix(mix(.16, .6, down), 1., pow(vHigh, 1.1));
-  vec3 sky = mix(GROUND, SKY, n.z * .5 + .5); vec3 c = base * (SUNLIGHT * s * sl * wrap + sky * 1.1) * deep; c += (SUNLIGHT * s * wrap * (.016 * pow(sh, 70.) + base * 1.5 * pow(sh, 12.)) + sky * .006 * pow(1. - abs(dot(t, v)), 1.) + sky * .030 * pow(1. - max(dot(n, v), 0.), 3.)) * deep;
+  vec3 sky = mix(GROUND, SKY, n.z * .5 + .5); float rear = clamp(n.y * 1.4, 0., 1.); vec3 c = base * (SUNLIGHT * s * sl * wrap + sky * (1.1 + 2.2 * rear)) * deep; c += sky * rear * .010 * pow(sqrt(max(0., 1. - dot(t, v) * dot(t, v))), 6.) * deep; c += (SUNLIGHT * s * wrap * (.016 * pow(sh, 70.) + base * 1.5 * pow(sh, 12.)) + sky * .006 * pow(1. - abs(dot(t, v)), 1.) + sky * .030 * pow(1. - max(dot(n, v), 0.), 3.)) * deep;
   colour = vec4(film(c), cover);
 #else
   vec3 base = vec3(.5); float rough = .6, spec = .04, ao = 1., soft = 0., bare = 1.;
@@ -71,6 +71,7 @@ void main() {
   float nl = dot(n, uSun), dif = clamp((nl + soft) / (1. + soft), 0., 1.), s = lit() * leaves(vStuff > 101 ? .16 : .5); vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.), a2 = rough * rough * rough * rough, dd = nh * nh * (a2 - 1.) + 1., fr = spec + (1. - spec) * pow(1. - max(dot(h, v), 0.), 5.), k = max(dot(n, v), 0.);
   vec3 sky = mix(GROUND, SKY, n.z * .5 + .5), re = reflect(-v, n); vec3 c = base * (SUNLIGHT * dif * s + sky * ao * .85); c += SUNLIGHT * s * max(nl, 0.) * min(a2 / (3.14 * dd * dd) * fr * .5, 6.); c += mix(GROUND, SKY, re.z * .5 + .5) * (spec + .5 * pow(1. - k, 5.)) * ao * (1.1 - rough) * bare;
   colour = vec4(film(c), 1);
+  if (vStuff == 102) colour.rgb = mix(colour.rgb, vec3(.10, .14, .09), max((1. - smoothstep(.10, .34, vWorld.z)) * smoothstep(.10, .48, length(vWorld.xy - vec2(0, -.5))), (1. - smoothstep(.48, .60, vWorld.z)) * smoothstep(.50, 1.05, length(vWorld.xy - vec2(0, -.5)))));       // the ground of the scan has torn edges: it goes into the shade
 #endif
 }`;
 export const BACK_VERT = `
@@ -78,10 +79,10 @@ out vec2 p;
 void main() { p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1, 1); }`;
 // A park out of focus: nothing from the film's own park, only soft spots of light.
 export const BACK_FRAG = `
-precision highp float; in vec2 p; uniform float uAspect; out vec4 colour;
+precision highp float; in vec2 p; uniform float uAspect; uniform vec2 uTurn; out vec4 colour;
 float r(vec2 s) { return fract(sin(dot(s, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec2 q = vec2(p.x * uAspect, p.y); vec3 c = mix(vec3(.10, .14, .09), vec3(.26, .34, .22), smoothstep(-.2, 1.1, p.y));
-  for (int k = 0; k < 26; k++) { vec2 s = vec2(float(k), 3.); vec2 at = vec2((r(s) * 2. - 1.) * max(uAspect, .7) * 1.1, r(s + 7.) * 1.25 - .1); float w = .07 + .16 * r(s + 13.), d = length(q - at); c = mix(c, mix(vec3(.16, .23, .12), vec3(.62, .66, .42), r(s + 21.)), .32 * (1. - smoothstep(w * .72, w, d))); }
+  float wide = max(uAspect, .7) * 2.2 + .5, up = uTurn.y * 1.7, side = uTurn.x / 6.2832 * floor(10.6 / wide + .5) * wide; vec2 q = vec2(p.x * uAspect, p.y - up); vec3 c = mix(vec3(.10, .14, .09), vec3(.26, .34, .22), smoothstep(-.2, 1.1, q.y));
+  for (int k = 0; k < 26; k++) { vec2 s = vec2(float(k), 3.); vec2 at = vec2((r(s) * 2. - 1.) * max(uAspect, .7) * 1.1, r(s + 7.) * 1.25 - .1); at.x = mod(at.x - side + wide * .5, wide) - wide * .5; float w = .07 + .16 * r(s + 13.), d = length(q - at); c = mix(c, mix(vec3(.16, .23, .12), vec3(.62, .66, .42), r(s + 21.)), .32 * (1. - smoothstep(w * .72, w, d))); }
   colour = vec4(c, 1);
 }`;
