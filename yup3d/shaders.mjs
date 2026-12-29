@@ -30,7 +30,7 @@ void main() {}`;
 export const FRAG = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 in vec3 vWorld, vNormal, vRest, vRestNormal, vHair; in vec2 vUv; in vec4 vMore; in float vHigh; flat in int vStuff;
-uniform sampler2D uHead, uBody, uIris, uHeadNormal; uniform sampler2DShadow uShadow; uniform mat4 uSunView; uniform vec3 uSun, uEye, uBoard; uniform float uTone, uLayers;
+uniform sampler2D uHead, uBody, uIris, uHeadNormal; uniform sampler2DShadow uShadow; uniform mat4 uSunView; uniform vec3 uSun, uEye, uBoard; uniform float uTone, uLayers, uMark[64];
 out vec4 colour;
 vec3 hash3(vec3 p) { uvec3 v = uvec3(ivec3(p) + 4096); v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v & 65535u) / 65535.; }
 float noise(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); float r = 0.; for (int k = 0; k < 8; k++) { vec3 o = vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 w = mix(1. - f, f, o); r += hash3(i + o).x * w.x * w.y * w.z; } return r; }
@@ -54,22 +54,22 @@ void main() {
   vec3 sky = mix(GROUND, SKY, n.z * .5 + .5); vec3 c = base * (SUNLIGHT * s * sl * wrap + sky * 1.1) * deep; c += (SUNLIGHT * s * wrap * (.016 * pow(sh, 70.) + base * 1.5 * pow(sh, 12.)) + sky * .006 * pow(1. - abs(dot(t, v)), 1.) + sky * .030 * pow(1. - max(dot(n, v), 0.), 3.)) * deep;
   colour = vec4(film(c), cover);
 #else
-  vec3 base = vec3(.5); float rough = .6, spec = .04, ao = 1., soft = 0.;
+  vec3 base = vec3(.5); float rough = .6, spec = .04, ao = 1., soft = 0., bare = 1.;
   if (vStuff == 0 || vStuff == 9 || vStuff == 10) {
     if (vStuff == 0) { base = linear(texture(uHead, vUv).rgb) * 1.35; vec3 m = texture(uHeadNormal, vUv).xyz * 2. - 1., px = dFdx(vWorld), py = dFdy(vWorld); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 a = cross(py, n), b = cross(n, px), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); n = normalize(T * k * m.x * 1.2 + B * k * m.y * 1.2 + n * m.z); }
     else base = vStuff == 9 ? vec3(.022, .019, .018) : vec3(.006);
     rough = .46; soft = .25; ao = uLayers > 0. ? 1. - .75 * vMore.y : 1. - .35 * vMore.y;
-  } else if (vStuff == 1) { base = vec3(.020, .016, .0145) + .06 * linear(texture(uBody, vUv).rgb) * .5; if (uLayers > 0.) { base *= .5; ao = 1. - .8 * vMore.y; } }
+  } else if (vStuff == 1) { base = vec3(.020, .016, .0145) + .06 * linear(texture(uBody, vUv).rgb) * .5; if (uLayers > 0. && vMore.y > .2) { base = vec3(.0040, .0034, .0032); rough = 1.; spec = 0.; ao = .5; bare = 0.; } }
   else if (vStuff == 2) { base = vec3(.024, .0205, .019); ao = vMore.x; rough = .58; soft = .2; spec = .03; }
   else if (vStuff == 3) { base = vec3(.034, .028, .025); rough = .36; }
   else if (vStuff == 4) { base = vec3(.03, .01, .01); ao = .4; } else if (vStuff == 5) { base = vec3(.16, .05, .05); ao = .5; } else if (vStuff == 6) { base = vec3(.55, .48, .36); ao = .6; rough = .3; } else if (vStuff == 7) { base = vec3(.2, .06, .06); ao = .5; }
   else if (vStuff == 8) { base = linear(texture(uIris, vUv).rgb) * vec3(.105, .135, .20); rough = .08; ao = .75; }
   else if (vStuff == 101) { float g = noise(vec3(vRest.xy * 260., vRest.z * 38.)), w = noise(vec3(vRest.xy * 900., vRest.z * 120.)); base = mix(mix(vec3(.040, .0085, .005), vec3(.078, .019, .011), g), mix(vec3(.33, .27, .18), vec3(.43, .36, .25), g), uTone) * (.85 + .3 * w); rough = .33; ao = .55 + .45 * clamp(vRest.z / .02, 0., 1.); }
   else { vec2 c = (vWorld.xy - vec2(0, uBoard.x)) / uBoard.z; float g = noise(vWorld * 45.), w = noise(vWorld * 420.); base = vec3(.125, .125, .122) * (.55 + .45 * g + .5 * w); rough = .75;
-    if (vStuff == 103) { ivec2 k = ivec2(floor(c + 4.)); vec2 f = abs(fract(c) - .5); base = ((k.x + k.y) & 1) == 1 ? vec3(.060, .021, .019) : vec3(.29, .275, .235); base *= .8 + .28 * g + .14 * w; base *= 1. - .35 * smoothstep(.485, .5, max(f.x, f.y)); rough = .42; } }
+    if (vStuff == 103) { ivec2 k = ivec2(floor(c + 4.)); vec2 f = abs(fract(c) - .5); base = ((k.x + k.y) & 1) == 1 ? vec3(.060, .021, .019) : vec3(.29, .275, .235); base *= .8 + .28 * g + .14 * w; base *= 1. - .35 * smoothstep(.485, .5, max(f.x, f.y)); rough = .42; if (k.x >= 0 && k.x < 8 && k.y >= 0 && k.y < 8) { float m = uMark[k.y * 8 + k.x], e = max(f.x, f.y); if (m > 2.5) base = mix(base, vec3(.42, .30, .06), .38); else if (m > 1.5) base = mix(base, vec3(.05, .26, .10), (m > 2.2 ? smoothstep(.36, .40, e) : 1. - smoothstep(.15, .18, length(fract(c) - .5))) * .85); else if (m > .5) base = mix(base, vec3(.10, .42, .16), .65); } } }
   if (dot(n, v) < 0.) n = -n;
   float nl = dot(n, uSun), dif = clamp((nl + soft) / (1. + soft), 0., 1.), s = lit() * leaves(vStuff > 101 ? .16 : .5); vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.), a2 = rough * rough * rough * rough, dd = nh * nh * (a2 - 1.) + 1., fr = spec + (1. - spec) * pow(1. - max(dot(h, v), 0.), 5.), k = max(dot(n, v), 0.);
-  vec3 sky = mix(GROUND, SKY, n.z * .5 + .5), re = reflect(-v, n); vec3 c = base * (SUNLIGHT * dif * s + sky * ao * .85); c += SUNLIGHT * s * max(nl, 0.) * min(a2 / (3.14 * dd * dd) * fr * .5, 6.); c += mix(GROUND, SKY, re.z * .5 + .5) * (spec + .5 * pow(1. - k, 5.)) * ao * (1.1 - rough);
+  vec3 sky = mix(GROUND, SKY, n.z * .5 + .5), re = reflect(-v, n); vec3 c = base * (SUNLIGHT * dif * s + sky * ao * .85); c += SUNLIGHT * s * max(nl, 0.) * min(a2 / (3.14 * dd * dd) * fr * .5, 6.); c += mix(GROUND, SKY, re.z * .5 + .5) * (spec + .5 * pow(1. - k, 5.)) * ao * (1.1 - rough) * bare;
   colour = vec4(film(c), 1);
 #endif
 }`;
