@@ -18,9 +18,13 @@ A separate page, `/alfred-chess-demo/yup/`, next to the unchanged demo. Yup play
 - **Run locally:** `python tests/serve.py`. **Tests:** `tests/acceptance.py` with a base URL ending in `/yup/`, and `tests/yup_game.py`.
 - **Portraits** in `yup/faces/` are frames of the project's own film.
 
-## Yup in 3D, a test (`yup3d/`)
+## Yup in 3D (`yup3d/`)
 
-A separate test page, `/alfred-chess-demo/yup3d/`: the browser itself draws Yup at the board (WebGL 2, no libraries) while he makes three ready-made moves in a loop. It is not a game yet. The buttons change the amount of fur, and the page shows the frames per second, to learn what a phone can carry. No remote requests, nothing is saved. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html). For tests, `?at=3.3&fur=24` draws one still moment.
+`/alfred-chess-demo/yup3d/` is a game against Yup who sits at the board and moves his pieces with his own hand. The browser draws him itself (WebGL 2, no libraries). Rules, memory and engine are those of `yup/`; the game is kept apart, under its own key in this browser. Touch a piece, then a square.
+
+No movement is recorded. `plan.mjs` works out each move in a Worker: where the hand takes the piece, how high it carries it over the others, how far the body leans, where the elbow goes. `life.mjs` adds breath, eyes and blinks. `hands.json` holds the skeleton and the grips, fitted beforehand by the skin for every kind of piece at 20 places of the table. If a plan fails, the piece goes by itself and the game goes on.
+
+Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
 
 ## Yup in the gym, a film one can turn (`yupdance/`)
 
