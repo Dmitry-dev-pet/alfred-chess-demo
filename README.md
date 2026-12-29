@@ -24,7 +24,9 @@ A separate page, `/alfred-chess-demo/yup/`, next to the unchanged demo. Yup play
 
 No movement is recorded. `plan.mjs` works out each move in a Worker: where the hand takes the piece, how high it carries it over the others, how far the body leans, where the elbow goes. `life.mjs` adds breath, eyes and blinks. `hands.json` holds the skeleton and the grips, fitted beforehand by the skin for every kind of piece at 20 places of the table. If a plan fails, the piece goes by itself and the game goes on.
 
-Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
+Yup is a trainer. Before he answers, `mind.mjs` (one Stockfish for the whole game) compares the player's move with the best one. A gross mistake stops the game: he reaches for the piece, asks a question, and the player takes the move back or leaves it. Otherwise he says a word about the move and about his own. `coach.mjs` holds the thresholds, the reasons and the phrases: they are written beforehand and filled from the board, there is no language model. "Подскажи" says where to look, the second press shows the move. After the game he names one or two decisive moves. His notes are kept in this browser under a key of their own.
+
+Checks: `node tests/yup3d_moves.mjs` plays random carries and measures reach, depth and speed; `python tests/yup3d_game.py tap|special|yup|save|trap|coach CHROME BASE` plays in a real browser. `scene.bin` and the pictures are adapted from CC BY 4.0 models; the authors are named in [its credits](yup3d/credits.html).
 
 ## Yup in the gym, a film one can turn (`yupdance/`)
 

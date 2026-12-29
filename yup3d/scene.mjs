@@ -109,5 +109,7 @@ export async function openScene(canvas) {
     }
     const order = a => a.sort((p, q) => p.by - q.by).map(p => p.id), u = (info.top - e[2]) / d[2]; return {met: order(met), near: order(near), x: e[0] + d[0] * u, y: e[1] + d[1] * u};
   }
-  return {info, draw, touch};
+  // Where the near edge of the board is on the screen, in CSS pixels.
+  function edge() { if (!view) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
+  return {info, draw, touch, edge};
 }
