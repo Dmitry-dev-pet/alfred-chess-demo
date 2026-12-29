@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Юп в 3D — проверка</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="view" role="img" aria-label="Юп, шимпанзе, сидит за шахматной доской и делает три хода"></canvas>
+  <p id="note" role="status">Загружаю Юпа, 4 МБ…</p>
+  <div class="bar">
+    <fieldset>
+      <legend>Шерсть</legend>
+      <button type="button" data-fur="0">нет</button>
+      <button type="button" data-fur="10">мало</button>
+      <button type="button" data-fur="24">много</button>
+    </fieldset>
+    <p class="fps"><strong id="fps">–</strong> кадров/с</p>
+    <a href="credits.html">Авторы</a>
+  </div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

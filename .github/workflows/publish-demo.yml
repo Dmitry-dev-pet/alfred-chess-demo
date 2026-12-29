@@ -1,6 +1,6 @@
 # Exact reviewed publication payload. No build, inference, private data or secrets.
 # Earlier one-time hosted-runner exceptions have been consumed. The owner asked for
-# this release (Yup's page, yup/) on 2026-12-29; it covers this release only.
+# this release (a test page with a live 3D Yup, yup3d/) on 2026-12-29; it covers this release only.
 # Each new release requires a new explicit owner exception before merging/running.
 name: Publish Alfred Chess demo
 'on':
@@ -35,7 +35,7 @@ jobs:
           import hashlib, json, os, pathlib, shutil, subprocess
           static = json.loads(r'''{
             ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "README.md": "7ef866b9403fec745cd60b3c809ad75c17d56481ee63656835da022cd3678138",
+            "README.md": "38cdf2d3354e2bccb0e674544602a3967718dc79066c27adc6a3d352dec94a01",
             "app.mjs": "8cbb0ac9eb4d23e2ec2c214161a8d4fd5be01ef906bbe049c68be42a99500e7e",
             "chess.mjs": "631f21a8fcd3c11f6df7bc3b91ade2795bcb13f296d8047ba393d8d0a8993d47",
             "cm-board.mjs": "b7156971cac123b5ac825533655ddb16cfb8ed75cb1951d02f76494c3c8c9462",
@@ -125,7 +125,18 @@ jobs:
             "yup/faces/you.jpg": "eaa7d91f7a8ae5653296bf834076e249e251003652e17a2b81704f837f9a55b6",
             "yup/index.html": "35b981b4155e904f95c22d7324a57fc2bbe1da32f070d94ba7ed22b0fb40d51e",
             "yup/styles.css": "11b3aef87d6ec3483667d7ee1eb67d7faa0c19e1af1070c66013923528c73f4b",
-            "yup/yup.mjs": "8ed3aa5a74d1538ab0e3d1d8436c4a7c7690825f2601e9d4484df63fc8a0b1b5"
+            "yup/yup.mjs": "8ed3aa5a74d1538ab0e3d1d8436c4a7c7690825f2601e9d4484df63fc8a0b1b5",
+            "yup3d/app.mjs": "c85655ba9b703478acb76342c06c0daaea42bb2d321432b6df25d93baaaa6c77",
+            "yup3d/body.jpg": "47612863dc7d0dbd809eab627c2e30276476d104b5f982e3a2ca4dbe5f2864b1",
+            "yup3d/credits.html": "f1a5cce7805760bc35591d1e2791ef0985bce331c124704c619507f2d704ae5b",
+            "yup3d/eye.jpg": "36792e7deb506d7701955506ed48af5fd0dd9b510ae74f1c6d99e19e92a570ed",
+            "yup3d/head-normal.jpg": "6764f254e2b6032bea742e7220c4b475f2d6ad300668fb887aa7b939fb3578cb",
+            "yup3d/head.jpg": "a62335981f35132b2d39c75ffb66a010a8fcaf3c8b808084be74e73dd2712b37",
+            "yup3d/index.html": "ac3fefcde8a48bb4b8c6ca960504e2032e64cab4f7d061e4970cbe6ce1f9b370",
+            "yup3d/scene.bin": "f616008444d4c3b865bfd7e77588bd38003bc414f2703c443900342e80b4527c",
+            "yup3d/scene.json": "78c2f111f3814c7f0a002733cbe9949009d00edb910287e83f4fa59ee0c66093",
+            "yup3d/shaders.mjs": "5b80cf1aa1cf62fab09836223e82f0fa604ce840d1d67113a978706e6029e5e0",
+            "yup3d/styles.css": "ddcce3ca641955b32403316215408de89a3f381b27dd189b4ef36a018102168e"
           }''')
           repository_only = json.loads(r'''{
             "docs/COACH_CONNECTION.md": "1f220677a0b840b7c015597d463b8c8fd038ecc57a2cce3ab25c7e0b9a9a2913",
