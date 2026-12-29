@@ -1,0 +1,16 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0b0a;color:#f7efe6;font:16px/1.3 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+#note,#hint{position:fixed;left:0;right:0;margin:0;text-align:center;pointer-events:none;padding:0 24px;text-shadow:0 1px 6px #000}
+#note{top:45%}
+#hint{top:calc(20px + env(safe-area-inset-top));transition:opacity .6s;font-weight:600}
+#hint.gone{opacity:0}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000a 45%);pointer-events:none}
+.bar>*{pointer-events:auto}
+.looks,.tools{display:flex;gap:6px;width:100%;max-width:440px}
+button{flex:1;min-height:46px;border:1px solid #fff3;border-radius:12px;background:#1a1614d9;color:inherit;font:inherit;font-size:15px;padding:4px 6px;cursor:pointer}
+button[aria-pressed=true]{background:#1fb8ad;border-color:#1fb8ad;color:#04211f;font-weight:600}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.small{margin:0;font-size:13px}
+.small a{color:#cfe9e6;padding:6px}
