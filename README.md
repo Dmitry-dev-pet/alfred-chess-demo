@@ -8,6 +8,16 @@ The interface uses **cm-chessboard 8.15.8**, pinned to upstream commit `1a9e26a7
 
 The board code and CSS are MIT. The unchanged Wikimedia Standard piece sprite (Cburnett, Rfc1394; adapted by shaack) and marker sprite (shaack) are separately CC BY-SA 3.0. Their author notices, complete license text, source references and hashes are included in [credits](credits.html) and [vendor provenance](vendor/cm-chessboard/PROVENANCE.json). Third-party licenses do not license unrelated Alfred software.
 
+## Yup, the opponent (`yup/`)
+
+A separate page, `/alfred-chess-demo/yup/`, next to the unchanged demo. Yup plays Black. While the position is known, he plays a move that strong players have played before him, the more common the more likely; the number of games that reached the position is on the screen. When that memory ends he says so and plays on alone, with the same Stockfish weakened by the slider. He speaks rarely, and every line follows from a fact of the game: the number of games, Legal's trap (announced only when taking the queen really ends in mate), his own mistake after it has been answered, and a count of moves at the end.
+
+- **Network:** on this page the moves of the game go to `explorer.lichess.ovh/masters` while Yup remembers. If the database is unreachable he says his memory is silent and plays alone. The demo itself still makes no remote requests.
+- **Saved game:** key `alfred-chess-yup.v1`, separate from the demo.
+- **Shared files:** board, engine and rules come from the parent folder.
+- **Run locally:** `python tests/serve.py`. **Tests:** `tests/acceptance.py` with a base URL ending in `/yup/`, and `tests/yup_game.py`.
+- **Portraits** in `yup/faces/` are frames of the project's own film.
+
 ## Development and verification
 
 Serve this directory from an HTTP server bound to `127.0.0.1`, or use HTTPS. Opening `index.html` as a local `file:` URL is insufficient for module, Worker and Web Locks behavior. Keep the Pages project prefix `/alfred-chess-demo/` when verifying a release. No package installation is needed for the site.

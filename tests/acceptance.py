@@ -23,7 +23,13 @@ from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
 
-STORAGE_KEY = "alfred-chess-demo.v1"
+# The same suite accepts Yup's page when the base URL ends with /yup/.
+YUP_PAGE = any(argument.endswith("/yup/") for argument in sys.argv)
+STORAGE_KEY = "alfred-chess-yup.v1" if YUP_PAGE else "alfred-chess-demo.v1"
+MEMORY_URL = "https://explorer.lichess.ovh/masters?"
+SCHEMA = 2 if YUP_PAGE else 1
+OPPONENT = {"yup": {"v": 1, "seen": [], "said": [], "alone": None, "silent": False,
+    "trap": None, "aloneValue": None, "own": None, "bad": 0}} if YUP_PAGE else {}
 SUITE_TIMEOUT_SECONDS = 150
 TURN_TIMEOUT_MS = 25000
 PIECES = ("wp", "wn", "wb", "wr", "wq", "wk",
@@ -31,8 +37,8 @@ PIECES = ("wp", "wn", "wb", "wr", "wq", "wk",
 PROMOTION_MOVES = ["a2a4", "h7h5", "a4a5", "h5h4",
                    "a5a6", "h4h3", "a6b7", "h3g2"]
 PROMOTION_FEN = "rnbqkbnr/pPppppp1/8/8/8/8/1PPPPPpP/RNBQKBNR w KQkq - 0 5"
-PROMOTION_STATE = {"schema": 1, "revision": 8, "moves": PROMOTION_MOVES,
-                   "skill": 5, "finish": None}
+PROMOTION_STATE = {"schema": SCHEMA, "revision": 8, "moves": PROMOTION_MOVES,
+                   "skill": 5, "finish": None, **OPPONENT}
 HISTORY_FIXTURES = (
     {"name": "actual_castling_history_label", "moves": [
         "e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1h1", "f8c5"],
@@ -42,11 +48,11 @@ HISTORY_FIXTURES = (
         "e1e2", "b6b5", "h1e1", "c7c6", "e1h1", "c6c5"],
      "ply": 11, "label": "e1–h1", "pieces": {"e2": "K", "h1": "R"}},
 )
+ENGINE_SUFFIXES = ("/engine/stockfish-19-lite-single.js",
+                   "/engine/stockfish-19-lite-single.wasm")
 REQUIRED_ASSET_SUFFIXES = (
     "/app.mjs", "/chess.mjs", "/engine/esca.wasm.gz",
-    "/engine/stockfish-19-lite-single.js",
-    "/engine/stockfish-19-lite-single.wasm",
-    "/src/Chessboard.js", "/src/extensions/markers/Markers.js",
+        "/src/Chessboard.js", "/src/extensions/markers/Markers.js",
     "/assets/chessboard.css", "/assets/extensions/markers/markers.css",
     "/assets/pieces/standard.svg", "/assets/extensions/markers/markers.svg",
 )
@@ -162,14 +168,15 @@ class Evidence:
         self.screenshots.append(row)
         return row
 
-    def verify_assets(self, label):
+    def verify_assets(self, label, engine=True):
         rows = [r for r in self.responses if r["context"] == label]
-        for suffix in REQUIRED_ASSET_SUFFIXES:
+        required = REQUIRED_ASSET_SUFFIXES + (ENGINE_SUFFIXES if engine else ())
+        for suffix in required:
             require(any(urlparse(r["url"]).path.endswith(suffix)
                         and r["status"] == 200 for r in rows),
                     "Missing actual HTTP 200 asset in %s: %s" % (label, suffix))
         self.completed("actual_local_assets_" + label,
-                       required_suffixes=list(REQUIRED_ASSET_SUFFIXES))
+                       required_suffixes=list(required))
 
 
 async def wait_ready(page, plies, owner=True):
@@ -407,7 +414,8 @@ async def gameplay(browser, evidence):
     await observer.locator("#keyboard-move summary").click()
     await capture_layouts(observer, evidence)
     await observer.wait_for_load_state("networkidle")
-    evidence.verify_assets("gameplay")
+    # Yup starts the engine only after his memory of played games ends.
+    evidence.verify_assets("gameplay", engine=not YUP_PAGE)
 
 
 async def seeded_context(browser, evidence, label, state):
@@ -470,8 +478,9 @@ async def promotion(browser, evidence):
 
 async def history_labels(browser, evidence):
     for fixture in HISTORY_FIXTURES:
-        state = {"schema": 1, "revision": len(fixture["moves"]),
-                 "moves": fixture["moves"], "skill": 5, "finish": None}
+        state = {"schema": SCHEMA, "revision": len(fixture["moves"]),
+                 "moves": fixture["moves"], "skill": 5, "finish": None,
+                 **OPPONENT}
         context = await seeded_context(browser, evidence, fixture["name"], state)
         page = await context.new_page()
         evidence.current_page = page
@@ -531,9 +540,11 @@ async def run(args):
                         await asyncio.wait_for(browser.close(), 5)
                     except Exception as close_error:
                         evidence.diagnostic("browser_close", "cleanup", message=str(close_error))
+        allowed = ((args.base_url[:-len("yup/")], MEMORY_URL) if YUP_PAGE
+                   else (args.base_url,))
         outside = [r for r in evidence.requests
                    if urlparse(r["url"]).scheme in ("http", "https")
-                   and not r["url"].startswith(args.base_url)]
+                   and not r["url"].startswith(allowed)]
         require(not outside, "Unexpected requests outside the project URL: " + json.dumps(outside))
         require(not evidence.diagnostics,
                 "Strict browser diagnostics are not empty: " + json.dumps(evidence.diagnostics))
