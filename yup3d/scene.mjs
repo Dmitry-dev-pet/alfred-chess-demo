@@ -1,5 +1,7 @@
 // The picture: Yup, the stone table and the pieces, drawn by the browser itself (WebGL 2, no libraries).
 import {VERT, FRAG, SHADOW_FRAG, BACK_VERT, BACK_FRAG} from './shaders.mjs';
+import {openBoard} from './magnet.mjs';
+import {PLATE} from './plan.mjs';
 let gl;
 function program(vs, fs, defines = '') {
   const p = gl.createProgram();
@@ -42,9 +44,8 @@ export async function openScene(canvas) {
   const things = {}; gl.vertexAttribI4ui(4, 0, 0, 0, 0);
   const solid = (name, p, n, t) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buffer(p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buffer(n); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.BYTE, true, 0, 0); buffer(t, gl.ELEMENT_ARRAY_BUFFER); things[name] = {v, n: t.length}; };
   for (const k of ['p', 'r', 'n', 'b', 'q', 'k', 'table']) solid(k, A(`${k}_p`), A(`${k}_n`), A(`${k}_t`));
-  const h = info.cell * 4; solid('board', new Float32Array([-h, info.boardY - h, info.top, h, info.boardY - h, info.top, h, info.boardY + h, info.top, -h, info.boardY + h, info.top]), new Int8Array([0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0]), new Uint16Array([0, 1, 2, 0, 2, 3]));
   const flat = (x, y0, y1, z) => new Float32Array([-x, y0, z, x, y0, z, x, y1, z, -x, y1, z]); solid('under', flat(.38, info.boardY - .385, info.boardY + .395, info.top - .008), new Int8Array([0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0]), new Uint16Array([0, 1, 2, 0, 2, 3]));       // the scan of the table has small holes: stone is laid under them
-  const empty = gl.createVertexArray();
+  const lay = openBoard(gl, info, solid, things), empty = gl.createVertexArray();
 
   const B = info.names.length, pose = new Float32Array(B * 8);
   const poseTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, poseTexture); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, B * 2, 1);
@@ -57,8 +58,14 @@ export async function openScene(canvas) {
   pics.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
 
   const SUN = unit([.55, -.62, 1.05]), middle = [0, info.boardY + .22, info.top + .08], sun = mul(box(.72, .72, .1, 3), look(middle.map((v, i) => v + SUN[i] * 1.5), middle));
-  let view, tall = 1, width = 0, height = 0, near = false;
-  const wide = {eye: [...info.eye], at: [...info.at]}, narrow = {eye: [0, -1.245, 1.440], at: [0, -.500, .790]}, close = {eye: [0, -1.60, 1.10], at: [0, -.46, .765]};   // on a phone held upright the camera stands higher: the squares are larger under the finger; close: the window over the flat board, where his face matters more than the squares
+  let view, tall = 1, width = 0, height = 0, plain = false;
+  // The camera stands as near as the board and his head allow; above is his head, below the buttons. The flat pieces are read from high up, the carved ones from lower: from there one sees which is which.
+  const HIGH = 62 / 57.29578, LOW = 55 / 57.29578, FY = 27 / 57.29578, HEAD = [0, -.15, 1.15]; let above = null, aboveFor = '', PITCH = LOW;
+  function over() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (aboveFor === w + 'x' + h + plain || !w || !h) return above ?? {eye: [...info.eye], at: [...info.at]}; PITCH = plain ? HIGH : LOW; const aspect = w / h, up = [0, Math.sin(PITCH), Math.cos(PITCH)], back = [0, -Math.cos(PITCH), Math.sin(PITCH)], Y = info.boardY, Z = info.top, pts = [[-PLATE, Y - PLATE, Z], [PLATE, Y - PLATE, Z], [-PLATE, Y + PLATE, Z], [PLATE, Y + PLATE, Z], HEAD, [-.1, HEAD[1], HEAD[2] - .08], [.1, HEAD[1], HEAD[2] - .08]], t = Math.tan(FY / 2), lo = -1 + 2 * (aspect < .75 ? 122 : 108) / h, hi = .93; let at = [0, Y, Z], d = 1.5;
+    for (let i = 0; i < 60; i++) { let x = 0, a = 9, b = -9; const e = at.map((v, k) => v + back[k] * d); for (const p of pts) { const q = sub(p, e), z = -dot(q, back), y = dot(q, up) / (z * t); x = Math.max(x, Math.abs(q[0]) / (z * t * aspect)); a = Math.min(a, y); b = Math.max(b, y); } const need = Math.max(x / .97, (b - a) / (hi - lo)), off = (a + b) / 2 - (lo + hi) / 2; at = at.map((v, k) => v + up[k] * off * d * t * .7); d *= 1 + (need - 1) * .6; }
+    aboveFor = w + 'x' + h + plain; return above = {eye: at.map((v, k) => v + back[k] * d), at};
+  }
   // The camera goes round the table: yaw and pitch from the player's seat, zoom, and how far the middle of the picture is moved. `turn` is where the finger wants it, `cam` is where it is.
   const HUB = [0, -.42, .80], straight = () => ({yaw: 0, pitch: 0, zoom: 1, off: [0, 0, 0]}), {sin, cos, PI, abs, min, max, hypot, exp} = Math, clamp = (v, a, b) => max(a, min(b, v)), wrap = a => a - 2 * PI * Math.round(a / (2 * PI)); let turn = straight(), cam = straight(), back_ = false; info.you = [...info.eye];
   const isTurned = () => abs(turn.yaw) + abs(turn.pitch) + abs(turn.zoom - 1) + hypot(...turn.off) > .02;
@@ -71,7 +78,7 @@ export async function openScene(canvas) {
     for (let i = 0; i < 3; i++) { info.at[i] = at[i]; info.eye[i] = at[i] + arm[i]; } info.eye[2] = max(info.eye[2], info.top + .10);
     const seen = abs(wrap(cam.yaw)) < 2; for (let i = 0; i < 3; i++) info.you[i] = seen ? info.eye[i] : c.eye[i];       // who stands behind him he does not see: he looks at the seat
   }
-  const rise0 = () => { const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide, v = sub(c.eye, HUB); return Math.atan2(v[2], hypot(v[0], v[1])); };
+  const rise0 = () => { const c = over(), v = sub(c.eye, HUB); return Math.atan2(v[2], hypot(v[0], v[1])); };
   function orbit(dx, dy) { back_ = false; turn.yaw -= dx * .0075; const b = .42 * (1 - cos(turn.yaw)) / 2, r = rise0(); turn.pitch = clamp(turn.pitch + dy * .005, .20 - r - b, 1.47 - r - b); }
   // k: how much nearer; x, y: the point of the screen that stays where it is; mx, my: how far it is moved, in pixels
   function zoom(k, x, y, mx = 0, my = 0) {
@@ -83,11 +90,10 @@ export async function openScene(canvas) {
     turn.pitch = clamp(turn.pitch, .20 - rise0() - .42 * (1 - cos(turn.yaw)) / 2, 1.47 - rise0() - .42 * (1 - cos(turn.yaw)) / 2); const w = 1 - exp(-dt / (back_ ? .16 : .05)); for (const k of ['yaw', 'pitch', 'zoom']) cam[k] = abs(turn[k] - cam[k]) < 5e-4 ? turn[k] : cam[k] + (turn[k] - cam[k]) * w; cam.off = cam.off.map((v, i) => abs(turn.off[i] - v) < 1e-4 ? turn.off[i] : v + (turn.off[i] - v) * w);
   }
   function fit() {
-    const c = near ? close : canvas.clientWidth < canvas.clientHeight * .75 ? narrow : wide;
+    const c = over();
     const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), hh = Math.round(canvas.clientHeight * ratio);
     if (!w || !hh) return; if (w !== width || hh !== height) { width = canvas.width = w; height = canvas.height = hh; }
-    const aspect = w / hh, film = c === narrow && aspect > .52 ? .62 : 480 / 854, fy0 = 2 * Math.atan(12 / info.lens), fy = c === close ? 2 * Math.atan(Math.max(.27, .33 / aspect)) : aspect < film ? 2 * Math.atan(Math.tan(fy0 / 2) * film / aspect) : fy0;
-    tall = fy; stand(c, aspect); view = mul(lens(fy, aspect, .08, 8), look(info.eye, info.at));
+    const aspect = w / hh, fy = tall = FY; stand(c, aspect); view = mul(lens(fy, aspect, .08, 8), look(info.eye, info.at));
   }
   function setPose(Q, T) {
     for (let j = 0; j < B; j++) { const o = j * 8; for (let c = 0; c < 4; c++) pose[o + c] = Q[j * 4 + c]; for (let c = 0; c < 3; c++) pose[o + 4 + c] = T[j * 3 + c]; }
@@ -96,18 +102,16 @@ export async function openScene(canvas) {
   function use(prog, matrix, now) {
     gl.useProgram(prog.p); const u = prog.u; gl.uniformMatrix4fv(u.uView, false, matrix); gl.uniform3fv(u.uFace, now.face); if (u.uMark) gl.uniform1fv(u.uMark, now.marks); gl.uniform1i(u.uPose, 4);
     if (u.uSun) { gl.uniformMatrix4fv(u.uSunView, false, sun); gl.uniform3fv(u.uSun, SUN); gl.uniform3fv(u.uEye, info.eye); gl.uniform1i(u.uHead, 0); gl.uniform1i(u.uBody, 1); gl.uniform1i(u.uIris, 2); gl.uniform1i(u.uHeadNormal, 3); gl.uniform1i(u.uShadow, 5); }
+    if (u.uPics) gl.uniform1i(u.uPics, 6); if (u.uPlate) gl.uniform1i(u.uPlate, 7);
     if (u.uBoard) gl.uniform3f(u.uBoard, info.boardY, info.top, info.cell);
     return u;
   }
   function solids(u, now, table) {
-    gl.uniform1i(u.uKind, 1);
+    lay(u, now, table, plain); if (plain) return; gl.uniform1i(u.uKind, 1);
     for (const p of now.pieces) {
       gl.uniform3f(u.uMove, p.x, p.y, info.top + (p.z || 0)); gl.uniform2f(u.uTurn, Math.cos(p.yaw || 0), Math.sin(p.yaw || 0)); if (u.uTone) gl.uniform1f(u.uTone, p.white ? 1 : 0);
       const t = things[p.kind]; gl.bindVertexArray(t.v); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, 0);
     }
-    if (!table) return;
-    gl.uniform3f(u.uMove, 0, 0, 0); gl.uniform2f(u.uTurn, 1, 0);
-    for (const [name, kind] of [['table', 2], ['under', 2], ['board', 3]]) { gl.uniform1i(u.uKind, kind); gl.bindVertexArray(things[name].v); gl.drawElements(gl.TRIANGLES, things[name].n, gl.UNSIGNED_SHORT, 0); }
   }
   // now: {Q, T, face, pieces, marks, fur}
   function draw(now) {
@@ -120,7 +124,7 @@ export async function openScene(canvas) {
       u = use(coat, view, now); gl.uniform1i(u.uKind, 0); gl.uniform1f(u.uLayers, fur); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(body);
       gl.drawElementsInstanced(gl.TRIANGLES, hairy.length, INDEX, all.byteLength, fur); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
-    gl.useProgram(back.p); gl.uniform1f(back.u.uAspect, width / height); gl.uniform2f(back.u.uTurn, wrap(cam.yaw), cam.pitch + .42 * (1 - cos(cam.yaw)) / 2); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+    gl.useProgram(back.p); gl.uniform1f(back.u.uAspect, width / height); gl.uniform2f(back.u.uTurn, wrap(cam.yaw), cam.pitch + .42 * (1 - cos(cam.yaw)) / 2 + PITCH - .72); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   }
 
   // A ray from the eye through a point of the screen: the place on the stone, and the pieces it meets or passes near, the likeliest first.
@@ -133,7 +137,7 @@ export async function openScene(canvas) {
     }
     const order = a => a.sort((p, q) => p.by - q.by).map(p => p.id), u = (info.top - e[2]) / d[2]; return {met: order(met), near: order(near), x: e[0] + d[0] * u, y: e[1] + d[1] * u};
   }
-  // Where the near edge of the board is on the screen, in CSS pixels.
-  function edge() { fit(); if (!view || isTurned()) return 0; const r = canvas.getBoundingClientRect(), y = info.boardY - info.cell * 4, z = info.top; return r.top + (1 - (view[5] * y + view[9] * z + view[13]) / (view[7] * y + view[11] * z + view[15])) / 2 * r.height; }
-  return {info, draw, touch, edge, orbit, zoom, front, get turned() { return isTurned(); }, get cam() { return cam; }, set near(v) { near = v; }};
+  // How far down the screen the far edge of the table is, in CSS pixels: his words stand above it.
+  function rim() { const c = over(), z = unit(sub(c.eye, c.at)), x = unit(cross([0, 0, 1], z)), y = cross(z, x), q = sub([0, info.boardY + .39, info.top], c.eye); return (1 + dot(q, y) / (dot(q, z) * Math.tan(FY / 2))) / 2 * canvas.clientHeight; }
+  return {info, draw, rim, set plain(on) { plain = on; }, get plain() { return plain; }, touch, orbit, zoom, front, get turned() { return isTurned(); }, get cam() { return cam; }};
 }

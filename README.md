@@ -10,7 +10,7 @@ The board code and CSS are MIT. The unchanged Wikimedia Standard piece sprite (C
 
 ## Yup, the opponent (`yup/`)
 
-The first page with Yup, a flat board beside his photographs, is replaced by the game in 3D, which has a flat board of its own: `/alfred-chess-demo/yup/` now forwards to `/alfred-chess-demo/yup3d/`. The 3D game still uses `chess.mjs` (state and rules) and `yup.mjs` (memory and lines) from here; `app.mjs`, `styles.css`, `faces/` and `tests/yup_game.py` belong to the replaced page and are no longer in use.
+The first page with Yup, a flat board beside his photographs, is replaced by the game in 3D: `/alfred-chess-demo/yup/` now forwards to `/alfred-chess-demo/yup3d/`. The 3D game still uses `chess.mjs` (state and rules) and `yup.mjs` (memory and lines) from here; `app.mjs`, `styles.css`, `faces/` and `tests/yup_game.py` belong to the replaced page and are no longer in use.
 
 Yup plays Black. While the position is known, he plays a move that strong players have played before him, the more common the more likely; the number of games that reached the position is on the screen. When that memory ends he says so and plays on alone, with Stockfish weakened by the slider. For this the moves of the game go to `explorer.lichess.ovh/masters`; if the database is unreachable he says his memory is silent and plays alone. The demo itself makes no remote requests. **Run locally:** `python tests/serve.py`.
 
@@ -24,7 +24,7 @@ Yup is a trainer. Before he answers, `mind.mjs` (one Stockfish for the whole gam
 
 While the player thinks, the engine goes on thinking about the same position (up to 9 seconds) and gives way as soon as it is needed. The button «Разбери позицию» asks for an analysis: who stands better and why, what Yup threatens, what to play; then he plays the line with his own hand and puts the pieces back. The moves and the count are the engine's, the reasons come from rules in `study.mjs`; where no rule speaks he shows the moves instead of inventing a reason.
 
-Two views of one game: Yup large with a small flat board in the corner, or the flat board large (`flat.mjs`: tap, drag, arrow keys) with Yup in the window above it. The small one, when touched, becomes the large one; the choice is kept. On the flat board the player's move stands at once and Yup carries the wooden piece after it. The drawings of the flat pieces come from `vendor/cm-chessboard` (CC BY-SA 3.0).
+One board, two sets of pieces. The board is the magnetic one of a chess class, drawn by `magnet.mjs` after photographs: a pine frame, letters on all sides. On it stand carved pieces or flat ones cut out of plastic, on magnets; the arrow button changes the set in the middle of a game, and the choice is kept. Yup takes the carved ones between his fingers and leads the flat ones over the board with his finger tips. `keys.mjs`: the arrow keys lead a frame over the squares, Enter takes and puts.
 
 The camera goes round the table: a finger leads it (full circle, and from a low view up to straight above), two fingers or the wheel bring it nearer, «Вернуть вид» or two touches beside the board bring the usual view back. A short touch is still a touch, so one can move from any side. Yup looks for the camera with his eyes unless it is behind him.
 

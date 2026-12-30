@@ -13,8 +13,8 @@
 </head>
 <body>
   <canvas id="view" role="img" aria-label="Юп, шимпанзе, сидит за шахматной доской напротив вас"></canvas>
-  <svg id="flat" role="application" aria-label="Плоская доска, белые снизу. Стрелки ведут по клеткам, Enter берёт и ставит фигуру" aria-describedby="spot" tabindex="-1"></svg>
-  <button type="button" id="swap" aria-label="Сделать доску большой"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"/></svg></button>
+  <div id="keys" class="unseen" role="application" aria-label="Доска, белые снизу. Стрелки ведут по клеткам, Enter берёт и ставит фигуру" aria-describedby="spot" tabindex="0"></div>
+  <button type="button" id="swap" aria-label="Поставить плоские фигуры"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"/></svg></button>
   <button type="button" id="front" hidden>Вернуть вид</button>
   <p id="spot" class="unseen" aria-live="polite"></p>
   <header>

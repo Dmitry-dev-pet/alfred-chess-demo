@@ -6,6 +6,8 @@ const {sin, PI, exp, min, max, floor, atan2, asin, random, hypot} = Math, DEG = 
 function square(A, B, u) { const c = j => [0, 1, 2].map(i => A[i * 3 + j] * (1 - u) + B[i * 3 + j] * u), x = unit(c(0)), y0 = c(1), y = unit(add(y0, x, -dot(x, y0))), z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; }
 export class Life {
   constructor(planner, eye) { this.P = planner; this.B = planner.B; this.eye = eye; this.plan = null; this.head = {yaw: 0, pitch: 25}; this.goal = {yaw: 0, pitch: 25}; this.aim = [0, YB, TOP + .03]; this.slow = [...this.aim]; this.gaze = [0, 0]; this.blinkAt = 2; this.idleAt = 3; this.idle = [0, YB, TOP + .03]; this.mood = {smile: .12, brows: 0}; this.face = [0, .1, 0]; this.last = [0, 0]; }
+  // Another board is on the table: other places for the hands. They are there at once.
+  settle(planner) { this.P = planner; this.B = planner.B; this.plan = this.fade = this.now = null; }
   start(plan, time) { this.plan = plan; this.since = time; this.looked = -1; }
   get moving() { return !!this.plan; }
   // The game was started anew in the middle of a move: the hand goes home from where it is.

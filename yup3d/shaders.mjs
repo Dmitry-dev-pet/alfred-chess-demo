@@ -25,12 +25,12 @@ void main() {
   vWorld = p; vNormal = n; gl_Position = uView * vec4(p, 1);
 }`;
 export const SHADOW_FRAG = `
-precision mediump float;
-void main() {}`;
+precision mediump float; precision highp int; precision mediump sampler2DArray; in highp vec3 vRest; flat in int vStuff; uniform sampler2DArray uPics; uniform float uPic, uHalf;
+void main() { if (vStuff == 104 && texture(uPics, vec3(vRest.xy / uHalf * .5 + .5, uPic)).a < .5) discard; }`;
 export const FRAG = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 in vec3 vWorld, vNormal, vRest, vRestNormal, vHair; in vec2 vUv; in vec4 vMore; in float vHigh; flat in int vStuff;
-uniform sampler2D uHead, uBody, uIris, uHeadNormal; uniform sampler2DShadow uShadow; uniform mat4 uSunView; uniform vec3 uSun, uEye, uBoard; uniform float uTone, uLayers, uMark[64];
+uniform sampler2D uHead, uBody, uIris, uHeadNormal; uniform sampler2DShadow uShadow; uniform mat4 uSunView; uniform vec3 uSun, uEye, uBoard; uniform float uTone, uLayers, uMark[64], uPic, uHalf, uUp; uniform highp sampler2DArray uPics; uniform sampler2D uPlate;       // the last five: the board and the flat pieces
 out vec4 colour;
 vec3 hash3(vec3 p) { uvec3 v = uvec3(ivec3(p) + 4096); v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v & 65535u) / 65535.; }
 float noise(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); float r = 0.; for (int k = 0; k < 8; k++) { vec3 o = vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 w = mix(1. - f, f, o); r += hash3(i + o).x * w.x * w.y * w.z; } return r; }
@@ -64,14 +64,20 @@ void main() {
   else if (vStuff == 3) { base = vec3(.034, .028, .025); rough = .36; }
   else if (vStuff == 4) { base = vec3(.03, .01, .01); ao = .4; } else if (vStuff == 5) { base = vec3(.16, .05, .05); ao = .5; } else if (vStuff == 6) { base = vec3(.55, .48, .36); ao = .6; rough = .3; } else if (vStuff == 7) { base = vec3(.2, .06, .06); ao = .5; }
   else if (vStuff == 8) { base = linear(texture(uIris, vUv).rgb) * vec3(.105, .135, .20); rough = .08; ao = .75; }
-  else if (vStuff == 101) { float g = noise(vec3(vRest.xy * 260., vRest.z * 38.)), w = noise(vec3(vRest.xy * 900., vRest.z * 120.)); base = mix(mix(vec3(.040, .0085, .005), vec3(.078, .019, .011), g), mix(vec3(.33, .27, .18), vec3(.43, .36, .25), g), uTone) * (.85 + .3 * w); rough = .33; ao = .55 + .45 * clamp(vRest.z / .02, 0., 1.); }
-  else { vec2 c = (vWorld.xy - vec2(0, uBoard.x)) / uBoard.z; float g = noise(vWorld * 45.), w = noise(vWorld * 420.); base = vec3(.125, .125, .122) * (.55 + .45 * g + .5 * w); rough = .75;
-    if (vStuff == 103) { ivec2 k = ivec2(floor(c + 4.)); vec2 f = abs(fract(c) - .5); base = ((k.x + k.y) & 1) == 1 ? vec3(.060, .021, .019) : vec3(.29, .275, .235); base *= .8 + .28 * g + .14 * w; base *= 1. - .35 * smoothstep(.485, .5, max(f.x, f.y)); rough = .42; if (k.x >= 0 && k.x < 8 && k.y >= 0 && k.y < 8) { float m = uMark[k.y * 8 + k.x], e = max(f.x, f.y); if (m > 2.5) base = mix(base, vec3(.42, .30, .06), .38); else if (m > 1.5) base = mix(base, vec3(.05, .26, .10), (m > 2.2 ? smoothstep(.36, .40, e) : 1. - smoothstep(.15, .18, length(fract(c) - .5))) * .85); else if (m > .5) base = mix(base, vec3(.10, .42, .16), .65); } } }
+  else if (vStuff == 101) { float g = noise(vec3(vRest.xy * 260., vRest.z * 38.)), w = noise(vec3(vRest.xy * 900., vRest.z * 120.)); base = mix(mix(vec3(.0085, .0065, .0055), vec3(.021, .0155, .0125), g), mix(vec3(.33, .27, .18), vec3(.43, .36, .25), g), uTone) * (.85 + .3 * w); rough = .33; ao = .55 + .45 * clamp(vRest.z / .02, 0., 1.); }
+  else if (vStuff == 104) { vec2 q = vRest.xy / uHalf * .5 + .5;       // a magnet, layer uUp of it; below zero: its soft shadow
+    if (uUp < 0.) { float far = -1. - uUp, a = textureLod(uPics, vec3(q + vec2(.012, .016) * (1. + far * 1.5), uPic), 3.2 + far).a; colour = vec4(.05, .015, 0., .62 * smoothstep(.10, .85, a) / (1. + 2. * far)); return; }
+    float a = texture(uPics, vec3(q, uPic)).a; if (a < .5) discard; vec2 e = vec2(1. / 128., 0.), g = vec2(texture(uPics, vec3(q + e.xy, uPic)).a - texture(uPics, vec3(q - e.xy, uPic)).a, texture(uPics, vec3(q + e.yx, uPic)).a - texture(uPics, vec3(q - e.yx, uPic)).a);
+    float brim = 1. - smoothstep(.5, .93, a), wall = length(g); vec2 o = wall > .001 ? -g / wall : vec2(0.); n = normalize(uUp > .99 ? vec3(o * brim * 1.1, 1.) : vec3(o, .15)); base = uUp < .36 ? vec3(.020, .018, .017) : uTone > .5 ? vec3(.46, .45, .425) : vec3(.0055, .0053, .0055); rough = uTone > .5 ? .46 : .50; spec = uTone > .5 ? .035 : .016; ao = .45 + .55 * uUp; }
+  else if (vStuff == 105) { vec2 c = (vWorld.xy - vec2(0, uBoard.x)) / uBoard.z, o = uHalf - abs(vRest.xy); base = linear(texture(uPlate, vRest.xy / uHalf * .5 + .5).rgb) * .30; rough = .44; spec = .025; ao *= .45 + .55 * smoothstep(0., .012, min(o.x, o.y)); ivec2 k = ivec2(floor(c + 4.)); vec2 f = abs(fract(c) - .5);
+    if (k.x >= 0 && k.x < 8 && k.y >= 0 && k.y < 8) { float m = uMark[k.y * 8 + k.x]; if (m > 2.5) base = mix(base, vec3(.55, .40, .05), .45); else if (m > 1.5) base = mix(base, vec3(.02, .12, .05), (m > 2.2 ? smoothstep(.40, .43, max(f.x, f.y)) : 1. - smoothstep(.13, .155, length(f))) * .75); else if (m > .5) base = mix(base, vec3(.85, .42, .05), .55); else if (m > .1) base = mix(base, vec3(.02, .05, .30), smoothstep(.41, .43, max(f.x, f.y))); } }
+  else if (vStuff == 106) { vec2 o = vWorld.xy - vec2(0, uBoard.x); bool side = abs(o.x) > abs(o.y); vec2 l = side ? o.yx : o; l.y = abs(l.y) + (side ? 3. : 0.) + (o.x + o.y > 0. ? 1. : 0.); float ring = noise(vec3(l.x * 9., l.y * 420., vWorld.z * 300.)), fine = noise(vec3(l.x * 60., l.y * 1500., 1.)); base = mix(vec3(.40, .245, .12), vec3(.56, .39, .215), smoothstep(.25, .75, ring)) * (.86 + .22 * fine) * .82 * mix(.45, 1., smoothstep(.0002, .0009, abs(abs(o.x) - abs(o.y)))); rough = .55; }       // the pine frame
+  else { vec2 c = (vWorld.xy - vec2(0, uBoard.x)) / uBoard.z; float g = noise(vWorld * 45.), w = noise(vWorld * 420.); base = vec3(.125, .125, .122) * (.55 + .45 * g + .5 * w); rough = .75; if (vWorld.y > .03 || vWorld.z < .47) discard; float far = length(max(abs(vWorld.xy - vec2(0, uBoard.x)) - uHalf, 0.)); ao *= mix(.35, 1., smoothstep(0., .022, far)); base *= mix(.6, 1., smoothstep(0., .014, far)); }       // the shadow of the board on the stone
   if (dot(n, v) < 0.) n = -n;
-  float nl = dot(n, uSun), dif = clamp((nl + soft) / (1. + soft), 0., 1.), s = lit() * leaves(vStuff > 101 ? .16 : .5); vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.), a2 = rough * rough * rough * rough, dd = nh * nh * (a2 - 1.) + 1., fr = spec + (1. - spec) * pow(1. - max(dot(h, v), 0.), 5.), k = max(dot(n, v), 0.);
+  float nl = dot(n, uSun), dif = clamp((nl + soft) / (1. + soft), 0., 1.), s = lit() * leaves(vStuff > 103 ? .72 : vStuff > 101 ? .16 : .5); vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.), a2 = rough * rough * rough * rough, dd = nh * nh * (a2 - 1.) + 1., fr = spec + (1. - spec) * pow(1. - max(dot(h, v), 0.), 5.), k = max(dot(n, v), 0.);
   vec3 sky = mix(GROUND, SKY, n.z * .5 + .5), re = reflect(-v, n); vec3 c = base * (SUNLIGHT * dif * s + sky * ao * .85); c += SUNLIGHT * s * max(nl, 0.) * min(a2 / (3.14 * dd * dd) * fr * .5, 6.); c += mix(GROUND, SKY, re.z * .5 + .5) * (spec + .5 * pow(1. - k, 5.)) * ao * (1.1 - rough) * bare;
   colour = vec4(film(c), 1);
-  if (vStuff == 102) colour.rgb = mix(colour.rgb, vec3(.10, .14, .09), max((1. - smoothstep(.10, .34, vWorld.z)) * smoothstep(.10, .48, length(vWorld.xy - vec2(0, -.5))), (1. - smoothstep(.48, .60, vWorld.z)) * smoothstep(.50, 1.05, length(vWorld.xy - vec2(0, -.5)))));       // the ground of the scan has torn edges: it goes into the shade
+  if (vStuff == 102) colour.rgb = mix(vec3(.10, .14, .09), colour.rgb, smoothstep(.47, .555, vWorld.z));       // the ground of the scan has torn edges: it goes into the shade
 #endif
 }`;
 export const BACK_VERT = `
