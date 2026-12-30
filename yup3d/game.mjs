@@ -5,24 +5,28 @@ import {Mind} from './mind.mjs';
 import {judge, remark, own, hint, summary, missedNote, STOP, chance, checked, read} from './coach.mjs';
 import {study as takeApart} from './study.mjs';
 import {openScene} from './scene.mjs';
-import {openFlat} from './flat.mjs';
-import {Planner, square, YB, TOP} from './plan.mjs';
+import {openKeys} from './keys.mjs';
+import {Planner, square, ground, YB, TOP} from './plan.mjs';
 import {soft} from './body.mjs';
 import {Life} from './life.mjs';
 
 const byId = id => document.getElementById(id), KEY = 'alfred-chess-yup3d.v1', query = new URLSearchParams(location.search);
 const place = s => square('abcdefgh'.indexOf(s[0]), Number(s[1]) - 1), index = s => (Number(s[1]) - 1) * 8 + 'abcdefgh'.indexOf(s[0]);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => performance.now() / 1000;
-// Beaten pieces stand beside the board: the player's at Yup's right hand, Yup's by the player.
-const hisTray = i => [-.268 - .043 * Math.floor(i / 6), YB + .115 - .042 * (i % 6)], yourTray = i => [.250 + .043 * Math.floor(i / 6), YB + .045 - .042 * (i % 6)];
-let scene, life, worker, analyze, game, pieces = [], slides = [], selected = null, thinking = false, moving = false, owns = false, fault = false, turnId = 0, asked = null, live = null, flat = null, view = localStorage.getItem('yup3d-view') === 'board' ? 'board' : 'yup', aid = null, fur = Number(localStorage.getItem('yup3d-fur') ?? 24), clock = null;
+// One board, two sets of pieces: the carved ones, or flat ones on magnets (`plain`).
+let plain = false; const high = h => plain ? h * .2 : h;
+// Beaten pieces stand beside the board: the player's by Yup, Yup's by the player.
+const hisTray = i => [-.1075 + .043 * (i % 6), YB + .276 + .046 * Math.floor(i / 6)], yourTray = i => [-.185 + .046 * (i % 10), YB - .272 - .050 * Math.floor(i / 10)];
+let scene, life, worker, analyze, game, pieces = [], slides = [], selected = null, thinking = false, moving = false, owns = false, fault = false, turnId = 0, asked = null, live = null, keys = null, view = ['board', 'magnet'].includes(localStorage.getItem('yup3d-view')) ? 'magnet' : 'yup', fur = Number(localStorage.getItem('yup3d-fur') ?? 24), clock = null;
 
 // ---------- pieces on the table
 function setUp(fen) {
   pieces = []; let id = 0; const count = {}; fen.split(' ')[0].split('/').forEach((row, r) => { let f = 0; for (const c of row) { if (/\d/.test(c)) { f += Number(c); continue; } const s = 'abcdefgh'[f++] + (8 - r), [x, y] = place(s), white = c < 'a'; count[c] = (count[c] || 0) + 1; pieces.push({id: 'p' + id++, kind: c.toLowerCase(), white, x, y, z: 0, yaw: white ? Math.PI : 0, at: s}); } });
-  const full = {p: 8, r: 2, n: 2, b: 2, q: 1, k: 1}; for (const white of [true, false]) { let extra = 0, i = 0; for (const k of 'rnbq') extra += Math.max(0, (count[white ? k.toUpperCase() : k] || 0) - full[k]); for (const k of 'qrbnp') for (let n = full[k] - (count[white ? k.toUpperCase() : k] || 0) - (k === 'p' ? extra : 0); n > 0; n--) { const [x, y] = white ? hisTray(i++) : yourTray(i++); pieces.push({id: 'p' + id++, kind: k, white, x, y, z: 0, yaw: white ? Math.PI : 0, at: null}); } }
-  slides = []; aid = null;
+  const full = {p: 8, r: 2, n: 2, b: 2, q: 1, k: 1}; for (const white of [true, false]) { let extra = 0, i = 0; for (const k of 'rnbq') extra += Math.max(0, (count[white ? k.toUpperCase() : k] || 0) - full[k]); for (const k of 'qrbnp') for (let n = full[k] - (count[white ? k.toUpperCase() : k] || 0) - (k === 'p' ? extra : 0); n > 0; n--) { const p = {id: 'p' + id++, kind: k, white, yaw: white ? Math.PI : 0, at: null, n: i++}, [x, y] = spot(p); pieces.push(Object.assign(p, {x, y, z: ground(x, y)})); } }
+  slides = [];
 }
+// Where a piece belongs: on its square, or beside the board, the n-th of the beaten.
+const spot = (p, at = p.at) => at ? place(at) : p.white ? hisTray(p.n) : yourTray(p.n);
 const pieceAt = s => pieces.find(p => p.at === s), beaten = white => pieces.filter(p => p.white === white && !p.at).length;
 // What a move does to the pieces: [who, where to (a square, or null: beside the board)]
 function steps(wire) {
@@ -32,32 +36,25 @@ function steps(wire) {
 const letter = p => p.kind === 'n' && p.white ? 'N' : p.kind;
 function slide(p, to, delay = 0, high = 0, turn = null) { slides.push({p, turn: turn === null ? null : [p.yaw, turn], from: [p.x, p.y, p.z], to, since: now() + delay, take: .30 + 1.1 * Math.hypot(to[0] - p.x, to[1] - p.y), high}); }
 function playerMoves(wire) {
-  const s = steps(wire), last = s.at(-1); for (const [p, to] of s) { const xy = to ? place(to) : yourTray(beaten(false)); slide(p, xy, to ? 0 : .12, !to || p.kind === 'n' ? .07 : s.length > 1 && p.kind === 'r' && wire[0] === 'e' && p !== s[0][0] ? .11 : .012); p.at = to; if (to) life.watch([...xy, TOP + .04], 1.4, now()); } if (wire.length === 5) last[0].kind = wire[4];
+  const s = steps(wire), last = s.at(-1); for (const [p, to] of s) { if (!to) p.n = beaten(false); const xy = spot(p, to); slide(p, xy, to ? 0 : .12, high(!to || p.kind === 'n' ? .07 : s.length > 1 && p.kind === 'r' && wire[0] === 'e' && p !== s[0][0] ? .11 : .012)); p.at = to; if (to) life.watch([...xy, TOP + .04], 1.4, now()); } if (wire.length === 5) last[0].kind = wire[4];
 }
 let planWait = new Map(), planId = 0;
-const planned = (carries, opts) => new Promise((resolve, reject) => { const id = ++planId; planWait.set(id, {resolve, reject}); worker.postMessage({id, pieces: pieces.map(p => ({id: p.id, kind: letter(p), x: p.x, y: p.y})), carries, options: opts}); });
+// goal: a function that gives the carries, for they are not the same for the two sets; if the set was changed while he was thinking, he thinks again.
+async function planned(goal, opts) { for (;;) { const on = plain, plan = await new Promise((resolve, reject) => { const id = ++planId; planWait.set(id, {resolve, reject}); worker.postMessage({id, plain: on, pieces: pieces.map(p => ({id: p.id, kind: letter(p), x: p.x, y: p.y})), carries: typeof goal === 'function' ? goal() : goal, options: opts}); }); if (on === plain) return plan; } }
 // The hand has let go of the last piece and is only on its way home: it may be sent straight to the next one.
 const handFree = () => !life.moving || !life.plan.jobs.at(-1).feint && now() > life.since + life.plan.jobs.at(-1).off + .15;
-const settled = (still = () => true) => until(() => !aid && !life.moving && !slides.length || !still());
+const settled = (still = () => true) => until(() => !life.moving && !slides.length || !still());
 const until = async test => { while (!test()) await pause(40); };
 // He moves it himself. Settles when the last piece stands; the hand goes home on its own.
 async function yupMoves(wire, stillMine) {
-  await until(() => !aid && !slides.length && handFree() || !stillMine()); if (!stillMine()) return; const s = steps(wire), n = beaten(true), goal = s.map(([p, to]) => [p, to, to ? place(to) : hisTray(n)]); let plan = null;
-  try { plan = await planned(goal.map(([p, , xy]) => ({id: p.id, to: xy}))); } catch (error) { console.warn(error); } if (!stillMine()) return;
-  for (const [p, to] of goal) p.leaving = !to;
+  await until(() => !slides.length && handFree() || !stillMine()); if (!stillMine()) return; const goal = steps(wire); for (const [p, to] of goal) if (!to) p.n = beaten(true); let plan = null;
+  try { plan = await planned(() => goal.map(([p, to]) => ({id: p.id, to: spot(p, to)}))); } catch (error) { console.warn(error); } if (!stillMine()) return;
+  for (const [p, to] of goal) p.goes = to;
   if (plan) { perform(plan); await until(() => now() > life.since + plan.jobs.at(-1).off || document.hidden || !stillMine()); }
-  else { goal.forEach(([p, , xy], i) => slide(p, xy, i * .35, .08)); await pause(700 + 350 * goal.length); }
-  if (!stillMine()) return; for (const [p, to] of goal) { p.at = to; p.leaving = false; } if (wire.length === 5) s.at(-1)[0].kind = wire[4];
+  else { goal.forEach(([p, to], i) => slide(p, spot(p, to), i * .35, high(.08))); await pause(700 + 350 * goal.length); }
+  for (const [p] of goal) p.goes = undefined; if (!stillMine()) return; for (const [p, to] of goal) p.at = to; if (wire.length === 5) goal.at(-1)[0].kind = wire[4];
 }
 function perform(plan) { const t = now(), late = life.moving; if (late) life.drop(t, Math.min(.7, plan.jobs[0].touch + .1)); life.start(plan, late ? t + .2 : t); const by = new Map(pieces.map(p => [p.id, p])); for (const t of plan.tracks) slides.push({p: by.get(t.id), track: t, since: life.since}); }
-// The player has moved on the flat board: there the piece stands at once, and Yup carries the wooden one after it.
-async function yupHelps(wire) {
-  const s = steps(wire), goal = s.map(([p, to]) => [p, to ? place(to) : yourTray(beaten(false))]), mine = aid = {}, on = () => aid === mine; for (const [p, to] of s) { p.at = to; p.ahead = true; } if (wire.length === 5) s.at(-1)[0].kind = wire[4];
-  try {
-    await until(() => !slides.length && handFree() || !on()); if (!on()) return; let plan = null; try { plan = await planned(goal.map(([p, xy]) => ({id: p.id, to: xy}))); } catch (error) { console.warn(error); } if (!on()) return;
-    if (plan) { perform(plan); await until(() => now() > life.since + plan.jobs.at(-1).off || document.hidden || !on()); } else { goal.forEach(([p, xy], i) => slide(p, xy, i * .35, .08)); await until(() => !slides.length || document.hidden || !on()); }
-  } finally { for (const [p] of s) p.ahead = false; if (on()) aid = null; }
-}
 async function yupReaches(s, still = () => true) { const p = pieceAt(s); await settled(still); if (!still()) return; try { const plan = await planned([], {feint: p.id}); if (!still()) return; life.start(plan, now()); await pause(1000 * plan.jobs[0].off); } catch (error) { console.warn(error); } }
 
 // ---------- the turn
@@ -88,8 +85,8 @@ async function verdict(turn) {
 // He puts his hand over the piece and asks.
 async function halt(v) { stopped = {...STOP[v.why.kind](v.why), v}; life.watch(life.eye, 4, now()); show(); const mine = stopped, at = v.why.take ? v.why.at : null; if (at) await yupReaches(at, () => stopped === mine); }
 function takeBack() {
-  if (!stopped || !owns) return; const ply = game.state.moves.length - 1; turnId++; stopped = aid = null; retried = true; for (const p of pieces) p.ahead = false; game = restore(analyze, {...game.state, moves: game.state.moves.slice(0, -1), revision: game.state.revision + 1}); localStorage.setItem(KEY, JSON.stringify(game.state)); life.drop(now()); slides = [];
-  if (undo?.ply === ply) for (const o of undo.list) { const p = o.p; if (p.at !== o.at || Math.hypot(p.x - o.x, p.y - o.y) > 1e-4) slide(p, [o.x, o.y], 0, p.at === null || o.kind === 'n' ? .07 : .012, o.yaw); p.kind = o.kind; p.at = o.at; } else setUp(game.position.fen); undo = null; talk = {you: 'Хорошо. Ищи другой ход.', me: '', hint: ''}; hinted = 0; ahead(game.wire).catch(() => {}); show();
+  if (!stopped || !owns) return; const ply = game.state.moves.length - 1; turnId++; stopped = null; retried = true; game = restore(analyze, {...game.state, moves: game.state.moves.slice(0, -1), revision: game.state.revision + 1}); localStorage.setItem(KEY, JSON.stringify(game.state)); life.drop(now()); slides = [];
+  if (undo?.ply === ply) for (const o of undo.list) { const p = o.p, was = p.at; p.kind = o.kind; p.at = o.at; p.n = o.n; p.goes = undefined; const xy = spot(p); if (was !== o.at || Math.hypot(p.x - xy[0], p.y - xy[1]) > 1e-4) slide(p, xy, 0, high(was === null || o.kind === 'n' ? .07 : .012), o.yaw); } else setUp(game.position.fen); undo = null; talk = {you: 'Хорошо. Ищи другой ход.', me: '', hint: ''}; hinted = 0; ahead(game.wire).catch(() => {}); show();
 }
 function leave() { if (!stopped || !owns) return; const {v, fact, lesson: rule} = stopped; kept = game.state.moves.length; lesson.notes.push({ply: kept - 1, uci: game.state.moves[kept - 1], drop: v.drop, fact, lesson: rule}); keepLesson(); stopped = null; life.drop(now()); show(); reply(v); }
 async function advise() {
@@ -120,18 +117,18 @@ function walk(pv) { const uci = [], wire = []; let p = game.position; for (const
 const legal = pv => walk(pv).wire, uciOf = pv => walk(pv).uci;
 function forward() { const l = lecture; if (!l) return; if (l.phase === 'talk' && l.page < l.pages.length - 1) { l.page++; show(); } else if (l.phase === 'talk') demonstrate(l); else if (l.phase === 'end') { putBack(l); l.phase = 'talk'; demonstrate(l); } }
 async function demonstrate(l) {
-  l.phase = 'show'; l.at = -1; show(); const on = () => lecture === l && l.phase === 'show'; await settled(on); if (!on()) return; l.kept = pieces.map(p => ({p, kind: p.kind, at: p.at, x: p.x, y: p.y, yaw: p.yaw})); const carries = [], turn = [];       // turn[i]: the first carry of move i
-  for (const w of l.line) { turn.push(carries.length); for (const [p, to] of steps(w)) { carries.push({p, to: to ? place(to) : p.white ? hisTray(beaten(true)) : yourTray(beaten(false))}); p.at = to; } } const tell = i => { l.at = i; l.mark = l.line[i]; if (l.line[i][4]) pieceAt(l.line[i].slice(2, 4)).kind = l.line[i][4]; show(); }; let plan = null;
-  try { plan = await planned(carries.map(c => ({id: c.p.id, to: c.to}))); } catch (error) { console.warn(error); } if (!on()) return;
+  l.phase = 'show'; l.at = -1; show(); const on = () => lecture === l && l.phase === 'show'; await settled(on); if (!on()) return; l.kept = pieces.map(p => ({p, kind: p.kind, at: p.at, n: p.n, yaw: p.yaw})); const carries = [], turn = [];       // turn[i]: the first carry of move i
+  for (const w of l.line) { turn.push(carries.length); for (const [p, to] of steps(w)) { if (!to) p.n = beaten(p.white); carries.push([p, to]); p.at = to; } } const tell = i => { l.at = i; l.mark = l.line[i]; if (l.line[i][4]) pieceAt(l.line[i].slice(2, 4)).kind = l.line[i][4]; show(); }; let plan = null;
+  try { plan = await planned(() => carries.map(([p, to]) => ({id: p.id, to: spot(p, to)}))); } catch (error) { console.warn(error); } if (!on()) return;
   if (plan) { perform(plan); const since = life.since; for (let i = 0; i < l.line.length; i++) { await until(() => now() > since + plan.jobs[turn[i]].touch - .25 || !on()); if (!on()) return; tell(i); } await until(() => now() > since + plan.jobs.at(-1).off + .5 || !on()); }
-  else for (let i = 0; i < l.line.length; i++) { for (const c of carries.slice(turn[i], turn[i + 1])) slide(c.p, c.to, 0, .07); tell(i); await pause(1600); if (!on()) return; }
+  else for (let i = 0; i < l.line.length; i++) { for (const [p, to] of carries.slice(turn[i], turn[i + 1])) slide(p, spot(p, to), 0, high(.07)); tell(i); await pause(1600); if (!on()) return; }
   if (!on()) return; l.phase = 'end'; life.watch(life.eye, 4, now()); show();
 }
-function putBack(l) { if (!l.kept) return; life.drop(now()); slides = []; for (const o of l.kept) { const p = o.p; p.at = o.at; p.kind = o.kind; if (Math.hypot(p.x - o.x, p.y - o.y) > 1e-4 || p.z || Math.abs(p.yaw - o.yaw) > 1e-3) slide(p, [o.x, o.y], 0, .05, o.yaw); } l.kept = l.mark = null; }
+function putBack(l) { if (!l.kept) return; life.drop(now()); slides = []; for (const o of l.kept) { const p = o.p; p.at = o.at; p.kind = o.kind; p.n = o.n; const xy = spot(p); if (Math.hypot(p.x - xy[0], p.y - xy[1]) > 1e-4 || Math.abs(p.z - ground(p.x, p.y)) > 1e-5 || Math.abs(p.yaw - o.yaw) > 1e-3) slide(p, xy, 0, high(.05), o.yaw); } l.kept = l.mark = null; }
 function enough() { const l = lecture; if (!l) return; putBack(l); lecture = null; show(); ponder(game.wire); }
 
 function you(uci) {
-  if (!playable()) return; const before = game; undo = {ply: game.state.moves.length, list: pieces.map(p => ({p, kind: p.kind, at: p.at, x: p.x, y: p.y, yaw: p.yaw}))}; try { commit({type: 'move', actor: 'human', uci}); } catch (error) { live = error.message; return show(); } selected = null; live = null; fault = false; hinted = 0; talk = {you: '', me: '', hint: ''}; const wire = options(before.position).find(m => m.uci === uci).wire; if (view === 'board') yupHelps(wire); else playerMoves(wire); show(); reply();
+  if (!playable()) return; const before = game; undo = {ply: game.state.moves.length, list: pieces.map(p => ({p, kind: p.kind, at: p.at, n: p.n, yaw: p.yaw}))}; try { commit({type: 'move', actor: 'human', uci}); } catch (error) { live = error.message; return show(); } selected = null; live = null; fault = false; hinted = 0; talk = {you: '', me: '', hint: ''}; const wire = options(before.position).find(m => m.uci === uci).wire; playerMoves(wire); show(); reply();
 }
 function spoken() { const y = game.state.yup, last = y.said.at(-1); return last && last.ply >= game.state.moves.length - 1 ? last.text : ''; }
 async function reply(taken = null) {
@@ -169,7 +166,7 @@ const lastWords = () => summary(lesson.notes, lesson.back, winner(game) === 'w')
 
 // ---------- what is on the screen
 // Long words are set smaller, so that they do not lie on the player's own pieces.
-function fit() { const w = byId('words'); w.style.fontSize = ''; if (!scene || !w.textContent) return; if (view === 'board') { for (let s = parseFloat(getComputedStyle(w).fontSize); s > 12 && w.scrollHeight > w.clientHeight + 1; ) w.style.fontSize = --s + 'px'; return; } const side = matchMedia('(min-aspect-ratio: 3/4)').matches, least = side || active(game) ? 13 : 16, edge = scene.edge(), floor = document.querySelector('footer').getBoundingClientRect().top - 6, over = () => { const r = w.getBoundingClientRect(); return side ? r.bottom > floor : r.top < edge; }; for (let s = parseFloat(getComputedStyle(w).fontSize); s > least && over(); ) w.style.fontSize = --s + 'px'; }
+function fit() { const w = byId('words'); w.style.fontSize = ''; if (!scene) return; document.body.style.setProperty('--rim', Math.round(scene.rim()) + 'px'); if (!w.textContent) return; const side = matchMedia('(min-aspect-ratio: 3/4)').matches, least = side || active(game) ? 13 : 16, edge = scene.turned ? 0 : scene.rim() * .6, floor = document.querySelector('footer').getBoundingClientRect().top - 6, over = () => { const r = w.getBoundingClientRect(); return side ? r.bottom > floor : r.top < edge; }; for (let s = parseFloat(getComputedStyle(w).fontSize); s > least && over(); ) w.style.fontSize = --s + 'px'; }
 // He does not make speeches: when his own move is told too, the end of what he said about yours goes, it has been read by then.
 const lectured = l => l.phase === 'think' ? 'Дай посмотрю внимательно…' : l.phase === 'talk' ? l.pages[l.page] : l.phase === 'end' ? l.end : l.at < 0 ? 'Смотри на доску.' : l.says[l.at];
 function speech() { const rest = [live ?? spoken(), talk.me].filter(Boolean), you = talk.you ? talk.you.split(/(?<=[.!?]) /) : []; while (rest.length && you.length > 1 && you.join(' ').length + rest.join(' ').length > 115) you.pop(); return [you.join(' '), ...rest].filter(Boolean).join('\n'); }
@@ -184,7 +181,8 @@ function show() {
 }
 const check = () => checked(read(game.position.fen), true);
 const marks = new Float32Array(64); let arrow = '';
-function mark() { marks.fill(0); arrow = ''; if (!game) return; if (lecture && lecture.phase !== 'think') { const w = lecture.mark ?? (lecture.phase === 'talk' && lecture.page === lecture.pages.length - 1 ? lecture.line[0] : null); if (w) { arrow = w; marks[index(w.slice(0, 2))] = lecture.mark ? 3 : 1; marks[index(w.slice(2, 4))] = lecture.mark ? 3 : 2; } return; } const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (talk.move && hinted === 2 && !selected) { arrow = talk.move; marks[index(talk.move.slice(0, 2))] = 1; marks[index(talk.move.slice(2, 4))] = 2; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
+function mark() { marks.fill(0); arrow = ''; if (!game) return; marked(); if (keys?.at && !(marks[index(keys.at)] % 3)) marks[index(keys.at)] = .3; }
+function marked() { if (lecture && lecture.phase !== 'think') { const w = lecture.mark ?? (lecture.phase === 'talk' && lecture.page === lecture.pages.length - 1 ? lecture.line[0] : null); if (w) { arrow = w; marks[index(w.slice(0, 2))] = lecture.mark ? 3 : 1; marks[index(w.slice(2, 4))] = lecture.mark ? 3 : 2; } return; } const last = game.wire.at(-1); if (last && !moving) { marks[index(last.slice(0, 2))] = 3; marks[index(last.slice(2, 4))] = 3; } if (talk.move && hinted === 2 && !selected) { arrow = talk.move; marks[index(talk.move.slice(0, 2))] = 1; marks[index(talk.move.slice(2, 4))] = 2; } if (selected && playable()) { marks[index(selected)] = 1; for (const m of options(game.position)) if (m.uci.startsWith(selected)) marks[index(m.target)] = pieceAt(m.target) ? 2.4 : 2; } }
 // What is seen under the finger comes first, then the square, then what the finger only passed near. A piece that cannot move does not catch the touch.
 function tap(x, y) {
   byId('more').open = false; if (!playable()) return; const cell = scene.info.cell, hit = scene.touch(x, y, pieces.filter(p => p.at), life.P.d.outline), f = Math.floor(hit.x / cell + 4), r = Math.floor((hit.y - YB) / cell + 4), at = id => pieces.find(p => p.id === id).at;
@@ -199,9 +197,9 @@ function pick(list) {
 function frame(ms) {
   const t = ms / 1000, dt = clock === null ? 1 / 60 : Math.min(.1, Math.max(.001, t - clock)); clock = t;
   slides = slides.filter(s => {
-    if (s.track) { const k = Math.max(0, (t - s.since) * 60); if (k / 60 < s.track.go - .05) return true; s.yaw ??= s.p.yaw; const n = s.track.p.length / 4 - 1, i = Math.min(n - 1, Math.floor(k)), u = Math.min(1, k - i), v = c => s.track.p[i * 4 + c] * (1 - u) + s.track.p[(i + 1) * 4 + c] * u; if (k >= n || k / 60 > s.track.come + .1) { const q = c => s.track.p[n * 4 + c]; Object.assign(s.p, {x: q(0), y: q(1), z: 0, yaw: s.p.kind === 'n' ? s.yaw + q(3) : s.yaw}); return false; } Object.assign(s.p, {x: v(0), y: v(1), z: v(2), yaw: s.yaw + v(3)}); return true; }
-    const u = Math.max(0, Math.min(1, (t - s.since) / s.take)), w = soft(u); Object.assign(s.p, {x: s.from[0] + (s.to[0] - s.from[0]) * w, y: s.from[1] + (s.to[1] - s.from[1]) * w, z: s.from[2] * (1 - w) + s.high * 4 * w * (1 - w)}); if (s.turn) s.p.yaw = s.turn[0] + (s.turn[1] - s.turn[0]) * w; return u < 1; });
-  const face = life.tick(t, dt, scene.Q, scene.T); mark(); if (!fingers.size && Math.abs(spin) > 2) { scene.orbit(spin * dt, 0); spin *= Math.exp(-dt / .22); } byId('front').hidden = !scene.turned; scene.draw({Q: scene.Q, T: scene.T, face, pieces, marks, fur, dt}); flat.draw(pieces, marks, arrow, dt);
+    if (s.track) { const k = Math.max(0, (t - s.since) * 60); if (k / 60 < s.track.go - .05) return true; s.yaw ??= s.p.yaw; const n = s.track.p.length / 4 - 1, i = Math.min(n - 1, Math.floor(k)), u = Math.min(1, k - i), v = c => s.track.p[i * 4 + c] * (1 - u) + s.track.p[(i + 1) * 4 + c] * u; if (k >= n || k / 60 > s.track.come + .1) { const q = c => s.track.p[n * 4 + c]; Object.assign(s.p, {x: q(0), y: q(1), z: ground(q(0), q(1)), yaw: s.p.kind === 'n' ? s.yaw + q(3) : s.yaw}); return false; } Object.assign(s.p, {x: v(0), y: v(1), z: v(2), yaw: s.yaw + v(3)}); return true; }
+    const u = Math.max(0, Math.min(1, (t - s.since) / s.take)), w = soft(u); Object.assign(s.p, {x: s.from[0] + (s.to[0] - s.from[0]) * w, y: s.from[1] + (s.to[1] - s.from[1]) * w, z: s.from[2] * (1 - w) + ground(...s.to) * w + s.high * 4 * w * (1 - w)}); if (s.turn) s.p.yaw = s.turn[0] + (s.turn[1] - s.turn[0]) * w; return u < 1; });
+  const face = life.tick(t, dt, scene.Q, scene.T); mark(); if (!fingers.size && Math.abs(spin) > 2) { scene.orbit(spin * dt, 0); spin *= Math.exp(-dt / .22); } byId('front').hidden = !scene.turned; scene.draw({Q: scene.Q, T: scene.T, face, pieces, marks, fur, dt});
 }
 // The finger leads the camera round the table; two fingers bring it nearer. A short touch is still a touch.
 const fingers = new Map(); let spin = 0, led = false, touched = null;
@@ -217,11 +215,17 @@ function turnable(el, when) {
 }
 // Two touches beside the board and the pieces bring the usual view back.
 function aside(x, y) { const hit = scene.touch(x, y, pieces, life.P.d.outline), c = scene.info.cell * 4, off = !hit.met.length && !(Math.abs(hit.x) < c && Math.abs(hit.y - YB) < c), t = now(); if (off && touched && t - touched.t < .4 && Math.hypot(x - touched.x, y - touched.y) < 40) { touched = null; scene.front(); } else touched = off ? {x, y, t} : null; }
-// Two views of one game: Yup large and the flat board small, or the other way round. The small one, when touched, becomes the large one.
+// The other set is put on the board: every piece stands at once where it was going, the hand is at rest.
+function changeSet(on) {
+  const l = lecture; if (l && ['show', 'end'].includes(l.phase)) { putBack(l); l.phase = 'talk'; l.page = l.pages.length - 1; } slides = []; plain = on; scene.plain = on; for (const p of pieces) { const [x, y] = spot(p, p.goes === undefined ? p.at : p.goes); Object.assign(p, {x, y, z: ground(x, y), yaw: p.white ? Math.PI : 0}); }
+  hands[on] ??= new Planner(hands.data, scene.info.names, on); life.settle(hands[on]); spin = 0; planned(() => [{id: pieces[0].id, to: [0, YB]}]).catch(() => {});       // the first plan is slow: do it now, for nothing
+}
+const hands = {}, LABEL = {yup: 'Поставить плоские фигуры', magnet: 'Поставить объёмные фигуры'};
+// Two views of one game: `yup` with the carved pieces, `magnet` with the flat ones.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setView(v, quick = calm) {
-  const board = byId('flat'), a = board.getBoundingClientRect(); view = v; localStorage.setItem('yup3d-view', v); document.body.dataset.view = v; scene.near = v === 'board'; selected = null; byId('more').open = false; board.tabIndex = v === 'board' ? 0 : -1; byId('swap').setAttribute('aria-label', v === 'board' ? 'Сделать Юпа большим' : 'Сделать доску большой'); show(); fit();
-  const b = board.getBoundingClientRect(); if (!quick && a.width && b.width) { board.animate([{transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`}, {transformOrigin: '0 0', transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)'}); byId('view').animate([{opacity: .25}, {opacity: 1}], {duration: 260}); }
+  view = v; if (plain !== (v === 'magnet')) changeSet(v === 'magnet'); localStorage.setItem('yup3d-view', v); selected = null; byId('more').open = false; byId('swap').setAttribute('aria-label', LABEL[v]); show(); fit();
+  if (!quick) byId('view').animate([{opacity: .25}, {opacity: 1}], {duration: 260});
 }
 function run() {
   let count = 0, since = 0; const loop = ms => { requestAnimationFrame(loop); frame(ms); count++; if (ms - since > 1000) { byId('fps').textContent = Math.round(count * 1000 / (ms - since)); count = 0; since = ms; } }; requestAnimationFrame(loop);
@@ -230,17 +234,17 @@ const setFur = n => { fur = n; localStorage.setItem('yup3d-fur', String(n)); doc
 function open() { const raw = localStorage.getItem(KEY); let g; try { g = restore(analyze, raw === null ? initial() : JSON.parse(raw)); } catch { g = restore(analyze, initial()); } game = g; setUp(game.position.fen); openLesson(); if (active(game) && game.position.fen.split(' ')[1] === 'w') ahead(game.wire).catch(() => {}); }
 async function start() {
   const text = async r => { if (!r.ok) throw Error('Не загрузился файл ' + r.url); return r; };
-  const [data, wasm] = await Promise.all([fetch('hands.json').then(text).then(r => r.json()), fetch('../engine/esca.wasm.gz').then(text).then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), openScene(byId('view')).then(async s => { scene = s; flat = await openFlat(byId('flat'), byId('spot'), {cell: s.info.cell, boardY: YB, still: calm}, {can: s => playable() && options(game.position).some(m => m.uci.startsWith(s)), goes: (a, b) => playable() && options(game.position).some(m => m.uci.startsWith(a) && m.target === b), pick: s => pick([s]), chosen: () => selected, pieces: () => pieces}); })]); analyze = await loadEsca(wasm);
-  scene.Q = new Float32Array(scene.info.names.length * 4); scene.T = new Float32Array(scene.info.names.length * 3); const P = new Planner(data, scene.info.names); life = new Life(P, scene.info.you);
+  const [data, wasm] = await Promise.all([fetch('hands.json').then(text).then(r => r.json()), fetch('../engine/esca.wasm.gz').then(text).then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), openScene(byId('view')).then(async s => { scene = s; keys = openKeys(byId('keys'), byId('spot'), {pick: s => pick([s]), chosen: () => selected, pieces: () => pieces}); })]); analyze = await loadEsca(wasm);
+  scene.Q = new Float32Array(scene.info.names.length * 4); scene.T = new Float32Array(scene.info.names.length * 3); hands.data = data; const P = hands.false = new Planner(data, scene.info.names); life = new Life(P, scene.info.you);
   worker = new Worker('worker.mjs', {type: 'module'}); worker.onmessage = ({data: d}) => { const w = planWait.get(d.id); if (!w) return; planWait.delete(d.id); d.plan ? w.resolve(d.plan) : w.reject(Error(d.error)); }; worker.onerror = () => { for (const w of planWait.values()) w.reject(Error('worker')); planWait.clear(); }; worker.postMessage({data});
   byId('back').onclick = takeBack; byId('leave').onclick = leave; byId('why').onclick = () => { if (stopped) { stopped.told = true; show(); } }; byId('hint').onclick = advise; addEventListener('resize', () => setTimeout(fit, 150));
-  byId('swap').onclick = e => { const drag = led && view === 'board' && e.detail; led = false; if (drag) return; setView(view === 'board' ? 'yup' : 'board'); };
-  open(); setView(view, true); setFur(fur); planned([{id: 'p0', to: [0, YB]}]).catch(() => {});       // the first plan is slow: do it now, for nothing
-  turnable(byId('view'), () => true); turnable(byId('swap'), () => view === 'board'); byId('front').onclick = () => { spin = 0; scene.front(); };
+  byId('swap').onclick = e => { led = false; setView(view === 'yup' ? 'magnet' : 'yup'); };
+  open(); setView(view, true); setFur(fur); if (!plain) planned([{id: 'p0', to: [0, YB]}]).catch(() => {});       // the first plan is slow: do it now, for nothing
+  turnable(byId('view'), () => true); byId('front').onclick = () => { spin = 0; scene.front(); };
   byId('view').addEventListener('click', e => { if (led) return; aside(e.clientX, e.clientY); tap(e.clientX, e.clientY); }); byId('view').addEventListener('webglcontextlost', e => { e.preventDefault(); byId('status').textContent = 'Телефону не хватило сил на 3D. Обновите страницу.'; });
   const fresh = () => { if (!game.state.moves.length || !active(game)) return reset(); closeSheets(); asked = 'new'; byId('ask').hidden = false; }; byId('new-game').onclick = byId('again').onclick = () => { byId('more').open = false; enough(); fresh(); }; byId('study').onclick = analyse; byId('next').onclick = forward; byId('enough').onclick = enough; byId('ask-yes').onclick = reset; byId('ask-no').onclick = closeSheets; byId('retry').onclick = () => reply();
   byId('promotion').querySelectorAll('button').forEach(b => { b.onclick = () => { const m = asked?.find?.(q => q.uci.endsWith(b.dataset.piece)); closeSheets(); if (m) you(m.uci); }; }); document.querySelectorAll('[data-fur]').forEach(b => { b.onclick = () => setFur(Number(b.dataset.fur)); }); byId('skill').onchange = e => { if (playable()) commit({type: 'skill', skill: e.target.valueAsNumber}); };
-  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setView, get view() { return view; }, get aid() { return aid; }, get arrow() { return arrow; }, get flat() { return flat; }, setUp, yupMoves, playerMoves, options, analyze, show, get stopped() { return stopped; }, get lesson() { return lesson; }, get talk() { return talk; }, get lecture() { return lecture; }, get deep() { return deep; }};
+  if (query.has('test')) window.yup3d = {get game() { return game; }, get pieces() { return pieces; }, get life() { return life; }, get slides() { return slides; }, scene, frame, planned, tap, you, setView, get view() { return view; }, get arrow() { return arrow; }, get keys() { return keys; }, get marks() { return marks; }, setUp, yupMoves, playerMoves, options, analyze, show, get stopped() { return stopped; }, get lesson() { return lesson; }, get talk() { return talk; }, get lecture() { return lecture; }, get deep() { return deep; }};
   // Only one tab leads the game.
   const lead = () => navigator.locks.request(KEY, async () => { open(); owns = true; show(); document.body.dataset.ready = 'yes'; reply(); await new Promise(() => {}); }); lead(); show(); if (!query.has('still')) run(); keepOffline().catch(error => { console.warn(error); byId('kept').textContent = NOT_KEPT; });
 }

@@ -28,27 +28,13 @@ legend { padding: 0; margin-bottom: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
 @media (max-width: 385px) { footer button, summary { padding: 0 8px; } }
 
-/* The flat board and the change of places. --foot: the row of buttons; --say: his words under the large board. */
-:root { --foot: calc(64px + env(safe-area-inset-bottom)); --say: 74px; --top: env(safe-area-inset-top, 0px); --mini: min(124px, 31vw, 19vh); }
-#flat { position: fixed; display: block; border-radius: 8px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-#flat .light { fill: #e8d9bb; } #flat .dark { fill: #83977c; } #flat text { font-size: 7.5px; font-weight: 600; } #flat .on-light { fill: #394d37; } #flat .on-dark { fill: #f7f1e3; }
-#flat .last { fill: #f3c968; opacity: .5; } #flat .chosen { fill: #e2b13c; opacity: .75; } #flat .may { fill: #233d2c; opacity: .5; } #flat .take { fill: none; stroke: #233d2c; stroke-width: 3.5; opacity: .55; } #flat .under { fill: none; stroke: #fff; stroke-width: 3; } #flat .cursor { fill: none; stroke: #1d4fd8; stroke-width: 3; } #flat .arrow { fill: #c2571a; opacity: .82; stroke: #fff; stroke-width: .8; }
-#flat use { transition: opacity .15s; } #flat:focus { outline: none; } #flat:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+/* The change of the pieces. --foot: the row of buttons; --rim: the far edge of the table. */
+:root { --foot: calc(64px + env(safe-area-inset-bottom)); --top: env(safe-area-inset-top, 0px); }
 #swap { position: fixed; min-height: 0; padding: 0; border: 0; background: none; border-radius: 8px; } #swap svg { position: absolute; width: 30px; height: 30px; padding: 6px; border-radius: 8px; background: #141b17d9; fill: none; stroke: #f5eddf; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[data-view=yup] #flat, [data-view=yup] #swap { top: calc(12px + var(--top)); left: max(12px, env(safe-area-inset-left)); width: var(--mini); height: var(--mini); }
-[data-view=yup] #flat { box-shadow: 0 0 0 2px #f5eddf, 0 6px 18px #0009; } [data-view=yup] #flat .names { display: none; } [data-view=yup] #swap svg { right: -38px; bottom: 0; }
-[data-view=yup] header { left: calc(var(--mini) + 14px); }
-@media (min-aspect-ratio: 3/4) { [data-view=yup] #flat, [data-view=yup] #swap { left: auto; right: max(16px, env(safe-area-inset-right)); } [data-view=yup] #swap svg { right: auto; left: -38px; } [data-view=yup] header { left: 0; } :root { --mini: min(220px, 24vw, 40vh); } }
-[data-view=board] { --side: min(100vw, calc(100dvh - var(--foot) - var(--say) - var(--top) - 150px)); --yup: calc(100dvh - var(--foot) - var(--say) - var(--side)); }
-[data-view=board] #view, [data-view=board] #swap { inset: 0 0 auto 0; width: 100%; height: var(--yup); border-radius: 0; } [data-view=board] #swap svg { right: 10px; bottom: 10px; }
-[data-view=board] #flat { top: var(--yup); left: calc((100vw - var(--side)) / 2); width: var(--side); height: var(--side); border-radius: 0; touch-action: none; cursor: pointer; }
-[data-view=board] #words { inset: auto 0 var(--foot) 0; height: var(--say); max-width: none; padding: 6px 14px; border-radius: 0; background: none; font-size: 17px; line-height: 1.25; text-align: center; overflow-y: auto; display: grid; align-content: safe center; }
-[data-view=board] header { top: calc(8px + var(--top)); right: auto; max-width: 30vw; padding: 0 0 0 max(12px, env(safe-area-inset-left)); text-align: left; } [data-view=board] #status { font-size: 14px; line-height: 1.25; }
-@media (min-aspect-ratio: 3/4) {
-  [data-view=board] { --side: min(calc(100dvh - var(--foot) - 12px), 60vw); --yup: calc(100dvh - var(--foot) - var(--say)); --say: clamp(74px, 26vh, 190px); }
-  [data-view=board] #view, [data-view=board] #swap { width: calc(100vw - var(--side) - 12px); } [data-view=board] #flat { top: 12px; left: auto; right: 12px; } [data-view=board] #words { right: calc(var(--side) + 12px); } [data-view=board] header { max-width: 15vw; }
-}
 #swap { touch-action: none; }
-#front { position: fixed; min-height: 34px; padding: 0 12px; font-size: 14px; background: #141b17d9; border-radius: 8px; } [data-view=yup] #front { right: 12px; top: calc(12px + var(--top) + var(--mini) - 34px); } [data-view=board] #front { left: 12px; top: calc(var(--yup) - 44px); }
-@media (min-aspect-ratio: 3/4) { [data-view=yup] #front { right: max(16px, env(safe-area-inset-right)); top: calc(24px + var(--top) + var(--mini)); } }
+#front { position: fixed; min-height: 34px; padding: 0 12px; font-size: 14px; background: #141b17d9; border-radius: 8px; }
+#swap { top: calc(12px + var(--top)); left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px; } #swap svg { inset: 0; width: 44px; height: 44px; padding: 10px; }
+header { left: 60px; right: 60px; padding: 0 4px; } #front { right: 12px; top: calc(62px + var(--top)); }
+@media (max-aspect-ratio: 3/4) { #words { bottom: calc(100% - var(--rim, 34%)); font-size: 16px; padding: 7px 12px; } }
+@media (max-aspect-ratio: 3/4) { #front:not([hidden]) ~ header #words { bottom: auto; top: calc(108px + var(--top)); } }       /* the view is turned: the words go up, off the board */
